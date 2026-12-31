@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pydantic import ValidationError  # noqa: E402
 
 from app.catalog import DEFAULT_CATALOG_PATH, load_catalog  # noqa: E402
-from app.map_data import DEFAULT_MAP_PATH, cargar_paises  # noqa: E402
+from app.map_data import DEFAULT_MAP_PATH, DEFAULT_WORLD_ATLAS_PATH, cargar_paises, cargar_topojson  # noqa: E402
 
 
 def main() -> int:
@@ -27,6 +27,12 @@ def main() -> int:
         print(f"map dataset invalid: {exc}", file=sys.stderr)
         return 1
     print(f"-- OK: map dataset with {len(paises)} countries")
+    try:
+        geometrias = cargar_topojson(DEFAULT_WORLD_ATLAS_PATH)
+    except (OSError, ValueError) as exc:
+        print(f"world-atlas TopoJSON invalid: {exc}", file=sys.stderr)
+        return 1
+    print(f"-- OK: world-atlas TopoJSON with {len(geometrias)} geometries")
     return 0
 
 

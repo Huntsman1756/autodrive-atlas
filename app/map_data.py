@@ -17,6 +17,10 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, field_validator
 
 DEFAULT_MAP_PATH = Path(__file__).resolve().parent.parent / "data" / "map_countries.json"
+# Vendored `world-atlas` countries-110m TopoJSON (ISC, see data/world-atlas-LICENSE.txt).
+DEFAULT_WORLD_ATLAS_PATH = (
+    Path(__file__).resolve().parent.parent / "data" / "world-atlas-countries-110m.json"
+)
 
 NIVELES = frozenset({"L2+", "L3", "L4"})
 REQUIRED_ISOS = frozenset({"CN", "GB", "US", "JP", "DE", "ES", "FR", "AE"})
@@ -66,6 +70,20 @@ class PaisMapa(BaseModel):
         if parsed.scheme != "https" or not parsed.netloc:
             raise ValueError(f"fuente_oficial must be an https URL: {value}")
         return value
+
+
+def cargar_topojson(path: Path | str = DEFAULT_WORLD_ATLAS_PATH) -> tuple[dict[str, object], ...]:
+    """Load the local world-atlas TopoJSON and return its country geometries."""
+    topo = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(topo, dict) or topo.get("type") != "Topology":
+        raise ValueError("world-atlas file must be a TopoJSON Topology")
+    objects = topo.get("objects")
+    if not isinstance(objects, dict) or "countries" not in objects:
+        raise ValueError("world-atlas TopoJSON must expose a countries object")
+    geometrias = objects["countries"].get("geometries")
+    if not isinstance(geometrias, list) or not geometrias:
+        raise ValueError("world-atlas TopoJSON must carry country geometries")
+    return tuple(geometrias)
 
 
 def cargar_paises(path: Path | str = DEFAULT_MAP_PATH) -> tuple[PaisMapa, ...]:

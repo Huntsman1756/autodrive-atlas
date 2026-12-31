@@ -8,7 +8,15 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app import main, storage
-from app.map_data import CAMPOS, DEFAULT_MAP_PATH, ISO_ALPHA2, PaisMapa, cargar_paises
+from app.map_data import (
+    CAMPOS,
+    DEFAULT_MAP_PATH,
+    DEFAULT_WORLD_ATLAS_PATH,
+    ISO_ALPHA2,
+    PaisMapa,
+    cargar_paises,
+    cargar_topojson,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -25,6 +33,22 @@ class MapDatasetTest(unittest.TestCase):
             self.assertTrue(pais.fuente_oficial.startswith("https://"))
             self.assertIn(pais.nivel, ("L2+", "L3", "L4"))
             self.assertIsInstance(pais.robotaxi_comercial, bool)
+
+    def test_vendored_world_atlas_topojson_is_valid_and_covers_dataset_countries(self):
+        geometrias = cargar_topojson(DEFAULT_WORLD_ATLAS_PATH)
+        self.assertTrue(geometrias)
+        ids = {str(geometria.get("id")) for geometria in geometrias}
+        for numerico in ("156", "840", "826", "392", "276", "724", "250", "784"):
+            self.assertIn(numerico, ids)
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.json"
+            bad.write_text(json.dumps({"hola": "mundo"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                cargar_topojson(bad)
+            not_object = Path(tmp) / "lista.json"
+            not_object.write_text("[]", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                cargar_topojson(not_object)
 
     def test_invalid_iso_rejected(self):
         with self.assertRaises(ValueError):

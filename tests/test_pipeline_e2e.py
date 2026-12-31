@@ -1,13 +1,15 @@
 import csv
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
 import httpx
+from fastapi.testclient import TestClient
 
-from app import main, storage
+from app import main, storage, web
 
 FIXTURE = Path(__file__).parent / "fixtures" / "nhtsa_sgo_reports.json"
 URLS = (
@@ -130,6 +132,42 @@ class PipelineE2ETest(unittest.TestCase):
         by_id = self.stored_by_report_id()
         self.assertEqual(len(storage.list_records(self.conn)), 3)
         self.assertEqual(by_id["10003"]["report_version"], "2")
+
+    def test_update_command_output_is_served_by_the_map_pages_in_both_languages(self):
+        self.assertEqual(self.update(self.fixture_reports())["stored"], 3)
+
+        def override_conn():
+            yield self.conn
+
+        main.app.dependency_overrides[main.get_conn] = override_conn
+        self.addCleanup(main.app.dependency_overrides.clear)
+        with TestClient(main.app) as client:
+            for path, title, robotaxi in (
+                ("/es/mapa/", "Mapa del robotaxi y de la conducción autónoma por país", "Sí"),
+                ("/en/map/", "Robotaxi and self-driving map by country", "Yes"),
+            ):
+                response = client.get(path)
+                self.assertEqual(response.status_code, 200, path)
+                self.assertIn("text/html", response.headers["content-type"])
+                self.assertIn(title, response.text)
+                block = re.search(
+                    r'<script type="application/json" id="map-countries">(.*?)</script>',
+                    response.text,
+                    re.S,
+                )
+                self.assertIsNotNone(block, path)
+                paises = json.loads(block.group(1))
+                by_iso = {pais["iso"]: pais for pais in paises}
+                self.assertEqual(by_iso["CN"]["nivel"], "L4")
+                self.assertTrue(by_iso["CN"]["robotaxi_comercial"])
+                self.assertIn("CN", by_iso)
+                self.assertIn(f"><td>{robotaxi}</td>", response.text)
+                self.assertIn(f'fetch("{web.TOPOJSON_PATH}")', response.text)
+            self.assertEqual(client.get(web.TOPOJSON_PATH).status_code, 200)
+            self.assertIn("GB 44721-2026", client.get("/es/2027/").text)
+            self.assertIn(
+                "Coche particular vs. Robotaxi vs. Transporte público", client.get("/es/comparador/").text
+            )
 
 
 if __name__ == "__main__":
