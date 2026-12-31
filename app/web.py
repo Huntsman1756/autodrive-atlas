@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 from html import escape
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app import status
+from app.calendar import DEFAULT_CALENDAR_PATH, HitoCalendario, cargar_calendario, rango_fechas
 from app.catalog import DEFAULT_CATALOG_PATH, Catalog, load_catalog
 from app.map_data import cargar_paises, paises_como_csv, paises_como_dicts
 
@@ -19,6 +21,7 @@ BASE_URL = os.environ.get("AUTODRIVE_BASE_URL", "https://autodrive.h1756.es").rs
 PAGES = (
     {"key": "home", "es": "/es/", "en": "/en/"},
     {"key": "status", "es": "/es/estado/", "en": "/en/estado/"},
+    {"key": "calendar", "es": "/es/2027/", "en": "/en/2027/"},
 )
 SITE_URLS = tuple(page[lang] for page in PAGES for lang in ("es", "en"))
 
@@ -26,7 +29,14 @@ TEXT = {
     "es": {
         "home_title": "Reportes y estado del catálogo",
         "status_title": "Estado de las fuentes — AutoDrive Atlas",
-        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a>',
+        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/2027/">Calendario 2027</a>',
+        "calendar_title": "Calendario regulatorio 2027",
+        "calendar_status": {"confirmado": "confirmado", "previsto": "previsto"},
+        "calendar_source": "Fuente",
+        "calendar_date": "Fecha",
+        "calendar_event": "Hito",
+        "calendar_region": "Región",
+        "calendar_estado": "Estado",
         "footer": "AutoDrive Atlas — datos abiertos con fuentes oficiales.",
         "entries": "Elementos del catálogo",
         "version": "Versión",
@@ -40,7 +50,14 @@ TEXT = {
     "en": {
         "home_title": "Reports and catalog status",
         "status_title": "Source status — AutoDrive Atlas",
-        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a>',
+        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/2027/">2027 calendar</a>',
+        "calendar_title": "2027 regulatory calendar",
+        "calendar_status": {"confirmado": "confirmed", "previsto": "expected"},
+        "calendar_source": "Source",
+        "calendar_date": "Date",
+        "calendar_event": "Milestone",
+        "calendar_region": "Region",
+        "calendar_estado": "Status",
         "footer": "AutoDrive Atlas — open data from official sources.",
         "entries": "Catalog entries",
         "version": "Version",
@@ -136,6 +153,56 @@ def render_status(payload: dict[str, Any], lang: str = "es") -> str:
     return render_page(title=text["status_title"], body=body, lang=lang, paths=page_paths("status"))
 
 
+def _calendar_events(hitos: tuple[HitoCalendario, ...], lang: str) -> list[dict[str, object]]:
+    events = []
+    for hito in hitos:
+        start, end = rango_fechas(hito)
+        events.append(
+            {
+                "@context": "https://schema.org",
+                "@type": "Event",
+                "name": hito.titulo if lang == "es" else hito.titulo_en,
+                "description": hito.resumen_es if lang == "es" else hito.resumen_en,
+                "startDate": start.isoformat(),
+                "endDate": end.isoformat(),
+                "eventStatus": "https://schema.org/EventScheduled",
+                "location": {"@type": "Place", "name": hito.region},
+                "url": hito.fuente,
+            }
+        )
+    return events
+
+
+def render_calendar(hitos: tuple[HitoCalendario, ...], lang: str = "es") -> str:
+    text = TEXT[lang]
+    rows = "".join(
+        "<tr>"
+        f"<td>{escape(rango_fechas(hito)[0].isoformat())}"
+        + (
+            f" – {escape(rango_fechas(hito)[1].isoformat())}"
+            if rango_fechas(hito)[0] != rango_fechas(hito)[1]
+            else ""
+        )
+        + "</td>"
+        f"<td><strong>{escape(hito.titulo if lang == 'es' else hito.titulo_en)}</strong>: "
+        f"{escape(hito.resumen_es if lang == 'es' else hito.resumen_en)}</td>"
+        f"<td>{escape(hito.region)}</td>"
+        f"<td>{escape(text['calendar_status'][hito.estado])}</td>"
+        f'<td><a href="{escape(hito.fuente)}">{escape(text["calendar_source"])}</a></td>'
+        "</tr>"
+        for hito in hitos
+    )
+    jsonld = json.dumps(_calendar_events(hitos, lang), ensure_ascii=False).replace("</", "<\\/")
+    body = (
+        f"<table>\n<thead><tr><th>{text['calendar_date']}</th><th>{text['calendar_event']}</th>"
+        f"<th>{text['calendar_region']}</th><th>{text['calendar_estado']}</th>"
+        f"<th>{text['calendar_source']}</th></tr></thead>\n"
+        f"<tbody>{rows}</tbody>\n</table>\n"
+        f'<script type="application/ld+json">{jsonld}</script>'
+    )
+    return render_page(title=text["calendar_title"], body=body, lang=lang, paths=page_paths("calendar"))
+
+
 def render_sitemap() -> str:
     urls = "".join(f"  <url><loc>{escape(absolute_url(path))}</loc></url>\n" for path in SITE_URLS)
     return (
@@ -179,6 +246,16 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     @router.get(status_paths["en"], response_class=HTMLResponse)
     def estado_en(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
         return HTMLResponse(render_status(status.build_status(conn), lang="en"))
+
+    calendar_paths = page_paths("calendar")
+
+    @router.get(calendar_paths["es"], response_class=HTMLResponse)
+    def calendario() -> HTMLResponse:
+        return HTMLResponse(render_calendar(cargar_calendario(DEFAULT_CALENDAR_PATH), lang="es"))
+
+    @router.get(calendar_paths["en"], response_class=HTMLResponse)
+    def calendar_en() -> HTMLResponse:
+        return HTMLResponse(render_calendar(cargar_calendario(DEFAULT_CALENDAR_PATH), lang="en"))
 
     @router.get("/sitemap.xml")
     def sitemap() -> Response:

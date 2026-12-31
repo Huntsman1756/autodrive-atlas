@@ -84,7 +84,10 @@ class WebSpanishPagesTest(unittest.TestCase):
         root = ET.fromstring(sitemap.text)
         namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = {node.text for node in root.findall("s:url/s:loc", namespace)}
-        expected = {f"{web.BASE_URL}{path}" for path in ("/es/", "/en/", "/es/estado/", "/en/estado/")}
+        expected = {
+            f"{web.BASE_URL}{path}"
+            for path in ("/es/", "/en/", "/es/estado/", "/en/estado/", "/es/2027/", "/en/2027/")
+        }
         self.assertEqual(locs, expected)
 
         llms = self.client.get("/llms.txt")

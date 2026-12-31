@@ -1,0 +1,62 @@
+[
+  {
+    "titulo": "China: GB 44721-2026",
+    "titulo_en": "China: GB 44721-2026",
+    "fecha": "2027-07-01",
+    "region": "China",
+    "estado": "confirmado",
+    "fuente": "https://www.miit.gov.cn/",
+    "resumen_es": "Entra en vigor la norma china GB 44721-2026 sobre conducción autónoma.",
+    "resumen_en": "The Chinese standard GB 44721-2026 on autonomous driving comes into force."
+  },
+  {
+    "titulo": "Reino Unido: marco L4",
+    "titulo_en": "United Kingdom: L4 framework",
+    "fecha_aprox": "2.º semestre 2027",
+    "region": "Reino Unido",
+    "estado": "previsto",
+    "fuente": "https://www.legislation.gov.uk/ukpga/2024/10/contents",
+    "resumen_es": "Marco legal británico para vehículos L4 previsto en el segundo semestre de 2027.",
+    "resumen_en": "UK legal framework for L4 vehicles expected in the second half of 2027."
+  },
+  {
+    "titulo": "UNECE: GTR ADS",
+    "titulo_en": "UNECE: GTR ADS",
+    "fecha_aprox": "2027",
+    "region": "UNECE",
+    "estado": "previsto",
+    "fuente": "https://unece.org/transport/vehicle-regulations",
+    "resumen_es": "Reglamento técnico global UNECE sobre sistemas de conducción automatizada.",
+    "resumen_en": "UNECE Global Technical Regulation on automated driving systems."
+  },
+  {
+    "titulo": "UE/España: DGT ES-AV",
+    "titulo_en": "EU/Spain: DGT ES-AV",
+    "fecha_aprox": "2027",
+    "region": "Unión Europea y España",
+    "estado": "previsto",
+    "fuente": "https://www.dgt.es/muevete-con-seguridad/vehiculos-autonomos/",
+    "resumen_es": "Marco europeo y español de vehículos automatizados con la DGT ES-AV.",
+    "resumen_en": "European and Spanish automated vehicle framework with DGT ES-AV."
+  },
+  {
+    "titulo": "Japón: vehículos automatizados",
+    "titulo_en": "Japan: automated vehicles",
+    "fecha_aprox": "2027",
+    "region": "Japón",
+    "estado": "previsto",
+    "fuente": "https://www.mlit.go.jp/en/index.html",
+    "resumen_es": "Plan japonés para la adopción de vehículos automatizados en 2027.",
+    "resumen_en": "Japanese plan for automated vehicle deployment in 2027."
+  },
+  {
+    "titulo": "EEUU: marco federal",
+    "titulo_en": "United States: federal framework",
+    "fecha_aprox": "2027",
+    "region": "Estados Unidos",
+    "estado": "previsto",
+    "fuente": "https://www.nhtsa.gov/vehicle-safety/automated-vehicles-safety",
+    "resumen_es": "Marco federal estadounidense de la NHTSA para vehículos automatizados en 2027.",
+    "resumen_en": "US NHTSA federal framework for automated vehicles in 2027."
+  }
+]

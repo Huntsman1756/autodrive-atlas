@@ -16,6 +16,7 @@ Todas las páginas se sirven en HTML desde el servidor (legibles sin JavaScript)
 | **Accidentes y seguridad** | `/es/accidentes/` | `/en/accidents/` | Datos oficiales de accidentes NHTSA SGO (ADS L3-L5 vs. ADAS L2): evolución mensual, gravedad, tipos de colisión y enlace a reportes de California DMV / SafeTREC |
 | **Responsabilidad y seguros** | `/es/responsabilidad/` | `/en/liability/` | Quién es responsable legal si hay un accidente según el nivel (L2, L3, L4) en Europa, Reino Unido, EEUU y Asia, con enlace a cada ley |
 | **Preguntas más buscadas (FAQ)** | `/es/preguntas/` | `/en/faq/` | Respuestas directas y verificadas a lo que más busca la gente en Google (seguridad frente a humanos, dónde hay robotaxis, cuándo se podrán comprar) |
+| **Calendario regulatorio 2027** | `/es/2027/` | `/en/2027/` | Hitos regulatorios de 2027 con fecha o rango aproximado, estado, fuente oficial y JSON-LD Event |
 | **Fuentes y metodología** | `/es/fuentes/` | `/en/sources/` | Lista completa de fuentes oficiales, fecha de última comprobación, licencias y cómo reportar un error en GitHub |
 | **Glosario sencillo** | `/es/glosario/` | `/en/glossary/` | Diccionario corto de siglas (SAE, ODD, ADS, ALKS, DCAS, MRM, DSSAD) explicado para cualquier persona |
 | **Aviso legal y privacidad** | `/es/legal/` | `/en/legal/` | Aviso legal estándar `h1756.es` (sin cookies, sin anuncios, sin seguimiento) |
