@@ -19,4 +19,4 @@ Todas las páginas se sirven en HTML desde el servidor (legibles sin JavaScript)
 | **Fuentes y metodología** | `/es/fuentes/` | `/en/sources/` | Lista completa de fuentes oficiales, fecha de última comprobación, licencias y cómo reportar un error en GitHub |
 | **Glosario sencillo** | `/es/glosario/` | `/en/glossary/` | Diccionario corto de siglas (SAE, ODD, ADS, ALKS, DCAS, MRM, DSSAD) explicado para cualquier persona |
 | **Aviso legal y privacidad** | `/es/legal/` | `/en/legal/` | Aviso legal estándar `h1756.es` (sin cookies, sin anuncios, sin seguimiento) |
-| **Datos abiertos / técnicos** | `/datos/descarga.csv`, `/status.json`, `/compartir.json`, `/llms.txt`, `/sitemap.xml`, `/robots.txt`, `/health` | (comunes) | Descarga abierta con licencia, estado de recolectores y archivos SEO/GEO |
+| **Datos abiertos / técnicos** | `/datos/descarga.csv`, `/estado`, `/estado.json`, `/compartir.json`, `/llms.txt`, `/sitemap.xml`, `/robots.txt`, `/health` | (comunes) | Descarga abierta con licencia, estado y alertas de frescura o caída de las fuentes, y archivos SEO/GEO |
