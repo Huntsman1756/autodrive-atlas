@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from app import status
 from app.calendar import DEFAULT_CALENDAR_PATH, HitoCalendario, cargar_calendario, rango_fechas
 from app.catalog import DEFAULT_CATALOG_PATH, Catalog, load_catalog
+from app.comparador import DEFAULT_COMPARADOR_PATH, Comparador, cargar_comparador
 from app.map_data import cargar_paises, paises_como_csv, paises_como_dicts
 
 BASE_URL = os.environ.get("AUTODRIVE_BASE_URL", "https://autodrive.h1756.es").rstrip("/")
@@ -22,6 +23,7 @@ PAGES = (
     {"key": "home", "es": "/es/", "en": "/en/"},
     {"key": "status", "es": "/es/estado/", "en": "/en/estado/"},
     {"key": "calendar", "es": "/es/2027/", "en": "/en/2027/"},
+    {"key": "comparador", "es": "/es/comparador/", "en": "/en/comparator/"},
 )
 SITE_URLS = tuple(page[lang] for page in PAGES for lang in ("es", "en"))
 
@@ -29,7 +31,9 @@ TEXT = {
     "es": {
         "home_title": "Reportes y estado del catálogo",
         "status_title": "Estado de las fuentes — AutoDrive Atlas",
-        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/2027/">Calendario 2027</a>',
+        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a>',
+        "comparador_title": "Coche particular vs. robotaxi vs. transporte público",
+        "comparador_source": "Fuente",
         "calendar_title": "Calendario regulatorio 2027",
         "calendar_status": {"confirmado": "confirmado", "previsto": "previsto"},
         "calendar_source": "Fuente",
@@ -50,7 +54,9 @@ TEXT = {
     "en": {
         "home_title": "Reports and catalog status",
         "status_title": "Source status — AutoDrive Atlas",
-        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/2027/">2027 calendar</a>',
+        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a>',
+        "comparador_title": "Private car vs. robotaxi vs. public transport",
+        "comparador_source": "Source",
         "calendar_title": "2027 regulatory calendar",
         "calendar_status": {"confirmado": "confirmed", "previsto": "expected"},
         "calendar_source": "Source",
@@ -203,6 +209,33 @@ def render_calendar(hitos: tuple[HitoCalendario, ...], lang: str = "es") -> str:
     return render_page(title=text["calendar_title"], body=body, lang=lang, paths=page_paths("calendar"))
 
 
+def render_comparador(comparador: Comparador, lang: str = "es") -> str:
+    text = TEXT[lang]
+    headers = "".join(
+        f'<th scope="col">{escape(columna.es if lang == "es" else columna.en)}</th>'
+        for columna in comparador.columnas
+    )
+    rows = "".join(
+        "<tr>"
+        f'<th scope="row">{escape(fila.etiqueta.es if lang == "es" else fila.etiqueta.en)} '
+        f'<a href="{escape(fila.fuente)}">{escape(text["comparador_source"])}</a></th>'
+        + "".join(
+            f"<td>{escape(getattr(fila, columna.id).es if lang == 'es' else getattr(fila, columna.id).en)}</td>"
+            for columna in comparador.columnas
+        )
+        + "</tr>"
+        for fila in comparador.filas
+    )
+    body = (
+        "<table>\n"
+        f"<thead><tr><td></td>{headers}</tr></thead>\n"
+        f"<tbody>{rows}</tbody>\n</table>"
+    )
+    return render_page(
+        title=text["comparador_title"], body=body, lang=lang, paths=page_paths("comparador")
+    )
+
+
 def render_sitemap() -> str:
     urls = "".join(f"  <url><loc>{escape(absolute_url(path))}</loc></url>\n" for path in SITE_URLS)
     return (
@@ -256,6 +289,16 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     @router.get(calendar_paths["en"], response_class=HTMLResponse)
     def calendar_en() -> HTMLResponse:
         return HTMLResponse(render_calendar(cargar_calendario(DEFAULT_CALENDAR_PATH), lang="en"))
+
+    comparador_paths = page_paths("comparador")
+
+    @router.get(comparador_paths["es"], response_class=HTMLResponse)
+    def comparador_es() -> HTMLResponse:
+        return HTMLResponse(render_comparador(cargar_comparador(DEFAULT_COMPARADOR_PATH), lang="es"))
+
+    @router.get(comparador_paths["en"], response_class=HTMLResponse)
+    def comparador_en() -> HTMLResponse:
+        return HTMLResponse(render_comparador(cargar_comparador(DEFAULT_COMPARADOR_PATH), lang="en"))
 
     @router.get("/sitemap.xml")
     def sitemap() -> Response:

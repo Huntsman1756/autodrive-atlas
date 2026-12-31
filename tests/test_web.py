@@ -86,7 +86,16 @@ class WebSpanishPagesTest(unittest.TestCase):
         locs = {node.text for node in root.findall("s:url/s:loc", namespace)}
         expected = {
             f"{web.BASE_URL}{path}"
-            for path in ("/es/", "/en/", "/es/estado/", "/en/estado/", "/es/2027/", "/en/2027/")
+            for path in (
+                "/es/",
+                "/en/",
+                "/es/estado/",
+                "/en/estado/",
+                "/es/2027/",
+                "/en/2027/",
+                "/es/comparador/",
+                "/en/comparator/",
+            )
         }
         self.assertEqual(locs, expected)
 

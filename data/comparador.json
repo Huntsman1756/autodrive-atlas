@@ -1,0 +1,117 @@
+{
+  "columnas": [
+    {"id": "particular", "es": "Coche particular", "en": "Private car"},
+    {"id": "robotaxi", "es": "Robotaxi", "en": "Robotaxi"},
+    {"id": "transporte_publico", "es": "Transporte público", "en": "Public transport"}
+  ],
+  "filas": [
+    {
+      "id": "quien_conduce",
+      "etiqueta": {"es": "Quién conduce", "en": "Who drives"},
+      "particular": {
+        "es": "El conductor humano supervisa el sistema en todo momento (L2+) o debe estar listo para retomar el control cuando el sistema lo pide (L3).",
+        "en": "A human driver monitors the system at all times (L2+) or must be ready to take over when the system asks (L3)."
+      },
+      "robotaxi": {
+        "es": "El sistema de conducción automatizada (L4) conduce dentro de su zona autorizada; no hay conductor a bordo.",
+        "en": "The automated driving system (L4) drives inside its authorised area; no driver is on board."
+      },
+      "transporte_publico": {
+        "es": "El operador del servicio; el vehículo puede circular en modo automatizado en rutas autorizadas.",
+        "en": "The service operator; the vehicle may run in automated mode on authorised routes."
+      },
+      "fuente": "https://unece.org/transport/vehicle-regulations",
+      "catalogo_id": "unece-wp29-ads-regulations"
+    },
+    {
+      "id": "nivel_sae",
+      "etiqueta": {"es": "Nivel SAE alcanzable hoy", "en": "SAE level achievable today"},
+      "particular": {
+        "es": "L2+ y L3 según el país: asistencia con supervisión humana (L2+) y L3 solo donde la ley lo autoriza (Alemania, Reino Unido). No hay L4 a la venta a particulares.",
+        "en": "L2+ and L3 depending on the country: driver assistance under human supervision (L2+) and L3 only where the law allows it (Germany, United Kingdom). No L4 is on sale to private buyers."
+      },
+      "robotaxi": {
+        "es": "L4, y solo para flotas autorizadas en zonas concretas.",
+        "en": "L4, and only for authorised fleets in specific areas."
+      },
+      "transporte_publico": {
+        "es": "L3/L4 en rutas piloto autorizadas por la autoridad de transporte.",
+        "en": "L3/L4 on pilot routes authorised by the transport authority."
+      },
+      "fuente": "https://www.gesetze-im-internet.de/afgbv/index.html",
+      "catalogo_id": "de-afgbv"
+    },
+    {
+      "id": "disponibilidad_geografica",
+      "etiqueta": {"es": "Disponibilidad geográfica", "en": "Geographic availability"},
+      "particular": {
+        "es": "Venta y uso legal según el país: L2+ en España y Francia, L3 en Alemania y Reino Unido.",
+        "en": "On sale and legal use depends on the country: L2+ in Spain and France, L3 in Germany and the United Kingdom."
+      },
+      "robotaxi": {
+        "es": "Zonas concretas con permiso de operación comercial, como California (DMV y CPUC) y ciudades de China (MIIT).",
+        "en": "Specific areas with commercial operating permits, such as California (DMV and CPUC) and cities in China (MIIT)."
+      },
+      "transporte_publico": {
+        "es": "Rutas piloto en Japón (permisos MLIT/NPA) y en Francia (Decreto 2021-873).",
+        "en": "Pilot routes in Japan (MLIT/NPA permits) and in France (Decree 2021-873)."
+      },
+      "fuente": "https://www.dgt.es/muevete-con-seguridad/vehiculos-autonomos/",
+      "catalogo_id": "es-dgt-es-av"
+    },
+    {
+      "id": "coste_aproximado",
+      "etiqueta": {"es": "Coste aproximado", "en": "Approximate cost"},
+      "particular": {
+        "es": "Pago único del vehículo y sus mantenimientos; no hay tarifa por trayecto.",
+        "en": "One-off purchase of the vehicle plus running costs; no per-trip fare."
+      },
+      "robotaxi": {
+        "es": "Tarifa por trayecto fijada por el operador autorizado y supervisada por el regulador (en California, la CPUC).",
+        "en": "Per-trip fare set by the authorised operator and overseen by the regulator (in California, the CPUC)."
+      },
+      "transporte_publico": {
+        "es": "Billete o abono del operador público, con la subvención que fije la administración.",
+        "en": "Ticket or travel pass of the public operator, with the subsidy set by the administration."
+      },
+      "fuente": "https://www.cpuc.ca.gov/regulatory-services/licensing/transportation-licensing-and-analysis-branch/autonomous-vehicle-programs/quarterly-reporting",
+      "catalogo_id": "us-ca-cpuc-av-passenger-service"
+    },
+    {
+      "id": "supervisor_humano",
+      "etiqueta": {"es": "Supervisor humano", "en": "Human supervisor"},
+      "particular": {
+        "es": "Sí: el conductor humano es el responsable legal y supervisa siempre en L2+; en L3 debe poder retomar el control.",
+        "en": "Yes: the human driver is legally responsible and always supervises at L2+; at L3 they must be able to take over."
+      },
+      "robotaxi": {
+        "es": "Sin conductor a bordo; la supervisión remota la ejerce el operador autorizado.",
+        "en": "No driver on board; remote supervision is provided by the authorised operator."
+      },
+      "transporte_publico": {
+        "es": "Personal del operador, a bordo o en supervisión remota, según la autorización de la ruta.",
+        "en": "Operator staff, on board or in remote supervision, depending on the route authorisation."
+      },
+      "fuente": "https://www.legislation.gov.uk/ukpga/2024/10/contents",
+      "catalogo_id": "uk-automated-vehicles-act-2024"
+    },
+    {
+      "id": "ejemplo_real",
+      "etiqueta": {"es": "Ejemplo real con fuente", "en": "Real example with source"},
+      "particular": {
+        "es": "Turismos homologados con UN R157 (ALKS) o UN R171 (DCAS) en Europa, y el programa DGT ES-AV en España.",
+        "en": "Cars type-approved under UN R157 (ALKS) or UN R171 (DCAS) in Europe, and the DGT ES-AV programme in Spain."
+      },
+      "robotaxi": {
+        "es": "Robotaxis L4 comerciales con permiso de California DMV y CPUC, y pilotos L3/L4 en China (GB 44721-2026 y MIIT).",
+        "en": "Commercial L4 robotaxis permitted by the California DMV and CPUC, and L3/L4 pilots in China (GB 44721-2026 and MIIT)."
+      },
+      "transporte_publico": {
+        "es": "Rutas automatizadas de nivel 4 con permisos del MLIT y la NPA en Japón, y sistemas de transporte automatizado bajo el Decreto 2021-873 en Francia.",
+        "en": "Level 4 automated routes permitted by MLIT and the NPA in Japan, and automated transport systems under Decree 2021-873 in France."
+      },
+      "fuente": "https://www.mlit.go.jp/en/index.html",
+      "catalogo_id": "jp-mlit-npa-level4"
+    }
+  ]
+}
