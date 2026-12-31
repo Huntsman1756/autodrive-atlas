@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from app import collector, status, storage
+from app import collector, status, storage, web
 from app.provenance import Provenance, SourcedRecord
 
 DB_PATH = os.environ.get("AUTODRIVE_DB", "data/autodrive.db")
@@ -27,6 +27,9 @@ def get_conn():
         yield conn
     finally:
         conn.close()
+
+
+app.include_router(web.build_router(get_conn))
 
 
 @app.get("/health")
