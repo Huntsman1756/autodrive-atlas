@@ -1,0 +1,126 @@
+import csv
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app import main, storage
+from app.map_data import CAMPOS, DEFAULT_MAP_PATH, ISO_ALPHA2, PaisMapa, cargar_paises
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class MapDatasetTest(unittest.TestCase):
+    def test_real_dataset_is_valid_and_covers_studied_countries(self):
+        paises = cargar_paises(DEFAULT_MAP_PATH)
+        isos = {pais.iso for pais in paises}
+        for iso in ("CN", "GB", "US", "JP", "DE", "ES", "FR", "AE"):
+            self.assertIn(iso, isos)
+        for pais in paises:
+            self.assertIn(pais.iso, ISO_ALPHA2)
+            self.assertEqual(len(pais.iso), 2)
+            self.assertTrue(pais.fuente_oficial.startswith("https://"))
+            self.assertIn(pais.nivel, ("L2+", "L3", "L4"))
+            self.assertIsInstance(pais.robotaxi_comercial, bool)
+
+    def test_invalid_iso_rejected(self):
+        with self.assertRaises(ValueError):
+            PaisMapa.model_validate(
+                {
+                    "iso": "XX",
+                    "nombre_es": "Inventado",
+                    "nombre_en": "Invented",
+                    "nivel": "L3",
+                    "robotaxi_comercial": False,
+                    "fuente_oficial": "https://example.gob/",
+                }
+            )
+
+    def test_invalid_url_rejected(self):
+        for url in ("http://example.gob/", "ftp://example.gob/", "no-es-url"):
+            with self.assertRaises(ValueError):
+                PaisMapa.model_validate(
+                    {
+                        "iso": "ES",
+                        "nombre_es": "España",
+                        "nombre_en": "Spain",
+                        "nivel": "L2+",
+                        "robotaxi_comercial": False,
+                        "fuente_oficial": url,
+                    }
+                )
+
+    def test_invalid_level_rejected(self):
+        with self.assertRaises(ValueError):
+            PaisMapa.model_validate(
+                {
+                    "iso": "ES",
+                    "nombre_es": "España",
+                    "nombre_en": "Spain",
+                    "nivel": "L9",
+                    "robotaxi_comercial": False,
+                    "fuente_oficial": "https://www.dgt.es/",
+                }
+            )
+
+    def test_missing_required_country_rejected(self):
+        raw = json.loads(DEFAULT_MAP_PATH.read_text(encoding="utf-8"))
+        partial = [item for item in raw if item["iso"] != "AE"]
+        tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+        self.addCleanup(Path(tmp.name).unlink)
+        json.dump(partial, tmp)
+        tmp.close()
+        with self.assertRaises(ValueError):
+            cargar_paises(tmp.name)
+
+
+class MapEndpointsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = str(Path(tmp.name) / "map.sqlite")
+
+        def override_conn():
+            conn = storage.connect(db_path)
+            try:
+                yield conn
+            finally:
+                conn.close()
+
+        main.app.dependency_overrides[main.get_conn] = override_conn
+        self.client = TestClient(main.app)
+        self.client.__enter__()
+        self.addCleanup(self.client.__exit__, None, None, None)
+        self.addCleanup(main.app.dependency_overrides.clear)
+
+    def test_json_endpoint_matches_dataset(self):
+        response = self.client.get("/data/paises.json")
+        self.assertEqual(response.status_code, 200)
+        rows = response.json()
+        paises = cargar_paises(DEFAULT_MAP_PATH)
+        self.assertEqual(len(rows), len(paises))
+        for row in rows:
+            self.assertEqual(set(row), set(CAMPOS))
+
+    def test_csv_endpoint_has_header_and_same_rows_and_fields_as_json(self):
+        json_rows = self.client.get("/data/paises.json").json()
+        response = self.client.get("/data/paises.csv")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/csv", response.headers["content-type"])
+        parsed = list(csv.reader(io.StringIO(response.text)))
+        header, rows = parsed[0], parsed[1:]
+        self.assertEqual(header, list(CAMPOS))
+        self.assertEqual(len(rows), len(json_rows))
+        for row, json_row in zip(rows, json_rows):
+            self.assertEqual(len(row), len(header))
+            self.assertEqual(dict(zip(header, row))["iso"], json_row["iso"])
+            self.assertEqual(dict(zip(header, row))["nivel"], json_row["nivel"])
+            self.assertEqual(dict(zip(header, row))["fuente_oficial"], json_row["fuente_oficial"])
+            self.assertEqual(dict(zip(header, row))["robotaxi_comercial"], str(json_row["robotaxi_comercial"]).lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

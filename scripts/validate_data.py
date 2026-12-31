@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the verified regulatory catalog schema and coverage."""
+"""Validate the verified regulatory catalog and the country map dataset."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pydantic import ValidationError  # noqa: E402
 
 from app.catalog import DEFAULT_CATALOG_PATH, load_catalog  # noqa: E402
+from app.map_data import DEFAULT_MAP_PATH, cargar_paises  # noqa: E402
 
 
 def main() -> int:
@@ -20,6 +21,12 @@ def main() -> int:
         print(f"catalog invalid: {exc}", file=sys.stderr)
         return 1
     print(f"-- OK: catalog {catalog.catalog_version} with {len(catalog.entries)} entries")
+    try:
+        paises = cargar_paises(DEFAULT_MAP_PATH)
+    except (OSError, ValueError, ValidationError) as exc:
+        print(f"map dataset invalid: {exc}", file=sys.stderr)
+        return 1
+    print(f"-- OK: map dataset with {len(paises)} countries")
     return 0
 
 

@@ -12,6 +12,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app import status
 from app.catalog import DEFAULT_CATALOG_PATH, Catalog, load_catalog
+from app.map_data import cargar_paises, paises_como_csv, paises_como_dicts
 
 BASE_URL = os.environ.get("AUTODRIVE_BASE_URL", "https://autodrive.h1756.es").rstrip("/")
 
@@ -186,5 +187,13 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     @router.get("/llms.txt", response_class=PlainTextResponse)
     def llms() -> PlainTextResponse:
         return PlainTextResponse(render_llms())
+
+    @router.get("/data/paises.json")
+    def paises_json() -> list[dict[str, object]]:
+        return paises_como_dicts(cargar_paises())
+
+    @router.get("/data/paises.csv")
+    def paises_csv() -> Response:
+        return Response(paises_como_csv(cargar_paises()), media_type="text/csv; charset=utf-8")
 
     return router

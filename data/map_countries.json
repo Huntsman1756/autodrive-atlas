@@ -1,0 +1,66 @@
+[
+  {
+    "iso": "CN",
+    "nombre_es": "China",
+    "nombre_en": "China",
+    "nivel": "L4",
+    "robotaxi_comercial": true,
+    "fuente_oficial": "https://www.miit.gov.cn/"
+  },
+  {
+    "iso": "US",
+    "nombre_es": "Estados Unidos",
+    "nombre_en": "United States",
+    "nivel": "L4",
+    "robotaxi_comercial": true,
+    "fuente_oficial": "https://www.dmv.ca.gov/portal/vehicle-industry-services/autonomous-vehicles/"
+  },
+  {
+    "iso": "GB",
+    "nombre_es": "Reino Unido",
+    "nombre_en": "United Kingdom",
+    "nivel": "L3",
+    "robotaxi_comercial": false,
+    "fuente_oficial": "https://www.legislation.gov.uk/ukpga/2024/10/contents"
+  },
+  {
+    "iso": "JP",
+    "nombre_es": "Japón",
+    "nombre_en": "Japan",
+    "nivel": "L4",
+    "robotaxi_comercial": false,
+    "fuente_oficial": "https://www.mlit.go.jp/en/index.html"
+  },
+  {
+    "iso": "DE",
+    "nombre_es": "Alemania",
+    "nombre_en": "Germany",
+    "nivel": "L4",
+    "robotaxi_comercial": false,
+    "fuente_oficial": "https://www.gesetze-im-internet.de/afgbv/index.html"
+  },
+  {
+    "iso": "ES",
+    "nombre_es": "España",
+    "nombre_en": "Spain",
+    "nivel": "L2+",
+    "robotaxi_comercial": false,
+    "fuente_oficial": "https://www.dgt.es/muevete-con-seguridad/vehiculos-autonomos/"
+  },
+  {
+    "iso": "FR",
+    "nombre_es": "Francia",
+    "nombre_en": "France",
+    "nivel": "L2+",
+    "robotaxi_comercial": false,
+    "fuente_oficial": "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000043729532"
+  },
+  {
+    "iso": "AE",
+    "nombre_es": "Emiratos Árabes Unidos",
+    "nombre_en": "United Arab Emirates",
+    "nivel": "L4",
+    "robotaxi_comercial": true,
+    "fuente_oficial": "https://www.itc.gov.ae/"
+  }
+]
