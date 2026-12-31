@@ -1,0 +1,68 @@
+"""Pure parser/deduplicator for official NHTSA SGO accident reports."""
+
+from __future__ import annotations
+
+from typing import Any
+
+REPORT_ID = "Report ID"
+REPORT_VERSION = "Report Version"
+SAME_INCIDENT_ID = "Same Incident ID"
+
+
+def _version_key(raw: Any) -> tuple[int, str]:
+    text = str(raw).strip()
+    return (int(text), "") if text.isdigit() else (-1, text)
+
+
+def _flatten(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Accept raw reports or the grouped output so the function is idempotent."""
+    flat: list[dict[str, Any]] = []
+    for item in reports:
+        if (
+            isinstance(item, dict)
+            and isinstance(item.get("reports"), list)
+            and ("same_incident_id" in item or SAME_INCIDENT_ID in item)
+            and REPORT_ID not in item
+        ):
+            flat.extend(item["reports"])
+        else:
+            flat.append(item)
+    return flat
+
+
+def _require(report: dict[str, Any], field: str) -> str:
+    value = report.get(field)
+    if value is None or str(value).strip() == "":
+        raise ValueError(f"report is missing {field}")
+    return str(value).strip()
+
+
+def deduplicate_reports(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Deduplicate by (Report ID, Report Version) and group by Same Incident ID.
+
+    Pure function: original report dicts are kept intact (no field merging).
+    Higher Report Version replaces lower ones for the same Report ID; identical
+    keys are a no-op (first observation wins). ADS and ADAS reports follow the
+    same rules. Output is deterministically sorted and can be fed back in.
+    """
+    latest: dict[str, tuple[tuple[int, str], dict[str, Any]]] = {}
+    for report in _flatten(reports):
+        report_id = _require(report, REPORT_ID)
+        version = _version_key(_require(report, REPORT_VERSION))
+        _require(report, SAME_INCIDENT_ID)
+        if report_id not in latest or version > latest[report_id][0]:
+            latest[report_id] = (version, report)
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for version, report in latest.values():
+        incident_id = _require(report, SAME_INCIDENT_ID)
+        groups.setdefault(incident_id, []).append(report)
+
+    grouped: list[dict[str, Any]] = []
+    for incident_id in sorted(groups):
+        members = sorted(
+            groups[incident_id],
+            key=lambda r: (_require(r, REPORT_ID), _version_key(_require(r, REPORT_VERSION))),
+        )
+        grouped.append({"same_incident_id": incident_id, "reports": members})
+    return grouped
