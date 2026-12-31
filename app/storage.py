@@ -6,6 +6,7 @@ import json
 import sqlite3
 from typing import Any
 
+from app.collector import REPORT_ID, REPORT_VERSION, SAME_INCIDENT_ID, version_key
 from app.provenance import SourcedRecord
 
 SCHEMA = """
@@ -17,15 +18,20 @@ CREATE TABLE IF NOT EXISTS records (
     authority TEXT NOT NULL,
     verified_at TEXT NOT NULL,
     license TEXT NOT NULL,
-    evidence_hash TEXT NOT NULL
+    evidence_hash TEXT NOT NULL,
+    report_id TEXT,
+    report_version TEXT,
+    same_incident_id TEXT
 );
+CREATE UNIQUE INDEX IF NOT EXISTS records_report_unique
+    ON records (kind, report_id) WHERE report_id IS NOT NULL;
 """
 
 
 def connect(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    conn.execute(SCHEMA)
+    conn.executescript(SCHEMA)
     return conn
 
 
@@ -50,12 +56,70 @@ def save_record(conn: sqlite3.Connection, record: SourcedRecord | dict[str, Any]
     return int(cur.lastrowid)
 
 
+def save_report(conn: sqlite3.Connection, record: SourcedRecord | dict[str, Any]) -> int:
+    """Insert or update one NHTSA SGO report, keyed by (kind, Report ID).
+
+    Same or older Report Version is a no-op; a newer one replaces the stored row.
+    """
+    validated = record if isinstance(record, SourcedRecord) else SourcedRecord.model_validate(record)
+    prov = validated.provenance
+    report_id = str(validated.payload[REPORT_ID]).strip()
+    report_version = str(validated.payload[REPORT_VERSION]).strip()
+    same_incident_id = str(validated.payload[SAME_INCIDENT_ID]).strip()
+    payload = json.dumps(validated.payload, ensure_ascii=False, sort_keys=True)
+    row = conn.execute(
+        "SELECT id, report_version FROM records WHERE kind = ? AND report_id = ?",
+        (validated.kind, report_id),
+    ).fetchone()
+    if row is not None and version_key(row["report_version"]) >= version_key(report_version):
+        return int(row["id"])
+    if row is not None:
+        conn.execute(
+            "UPDATE records SET payload = ?, source_url = ?, authority = ?, verified_at = ?, license = ?,"
+            " evidence_hash = ?, report_version = ?, same_incident_id = ? WHERE id = ?",
+            (
+                payload,
+                prov.source_url,
+                prov.authority,
+                prov.verified_at,
+                prov.license,
+                prov.evidence_hash,
+                report_version,
+                same_incident_id,
+                row["id"],
+            ),
+        )
+        conn.commit()
+        return int(row["id"])
+    cur = conn.execute(
+        "INSERT INTO records (kind, payload, source_url, authority, verified_at, license, evidence_hash,"
+        " report_id, report_version, same_incident_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            validated.kind,
+            payload,
+            prov.source_url,
+            prov.authority,
+            prov.verified_at,
+            prov.license,
+            prov.evidence_hash,
+            report_id,
+            report_version,
+            same_incident_id,
+        ),
+    )
+    conn.commit()
+    return int(cur.lastrowid)
+
+
 def list_records(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute("SELECT * FROM records ORDER BY id").fetchall()
     return [
         {
             "id": row["id"],
             "kind": row["kind"],
+            "report_id": row["report_id"],
+            "report_version": row["report_version"],
+            "same_incident_id": row["same_incident_id"],
             "payload": json.loads(row["payload"]),
             "provenance": {
                 "source_url": row["source_url"],
