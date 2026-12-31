@@ -19,4 +19,5 @@ Todas las páginas se sirven en HTML desde el servidor (legibles sin JavaScript)
 | **Fuentes y metodología** | `/es/fuentes/` | `/en/sources/` | Lista completa de fuentes oficiales, fecha de última comprobación, licencias y cómo reportar un error en GitHub |
 | **Glosario sencillo** | `/es/glosario/` | `/en/glossary/` | Diccionario corto de siglas (SAE, ODD, ADS, ALKS, DCAS, MRM, DSSAD) explicado para cualquier persona |
 | **Aviso legal y privacidad** | `/es/legal/` | `/en/legal/` | Aviso legal estándar `h1756.es` (sin cookies, sin anuncios, sin seguimiento) |
+| **Dato del mes para compartir** (fijo) | `/compartir/` | `/compartir/` | Página fija con el texto y el número del dato del mes (último mes cerrado de accidentes NHTSA SGO), cómo se calcula y enlace a `/compartir.json` y a la fuente oficial |
 | **Datos abiertos / técnicos** | `/datos/descarga.csv`, `/estado`, `/estado.json`, `/compartir.json`, `/llms.txt`, `/sitemap.xml`, `/robots.txt`, `/health` | (comunes) | Descarga abierta con licencia, estado y alertas de frescura o caída de las fuentes, y archivos SEO/GEO |

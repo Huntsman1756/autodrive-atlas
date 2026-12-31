@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from app import collector, status, storage, web
+from app import collector, share, status, storage, web
 from app.provenance import Provenance, SourcedRecord
 
 DB_PATH = os.environ.get("AUTODRIVE_DB", "data/autodrive.db")
@@ -47,6 +47,24 @@ def estado_json(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> dict[
 def estado(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> HTMLResponse:
     """Human-readable source status page, rendered without JavaScript."""
     return HTMLResponse(status.render_html(status.build_status(conn)))
+
+
+@app.get("/compartir.json")
+def compartir_json(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> dict[str, object]:
+    """Shareable monthly figure with its five fixed fields, computed from stored official reports."""
+    data = share.build_share(storage.list_records(conn), base_url=web.BASE_URL)
+    if data is None:
+        raise HTTPException(status_code=404, detail="no closed month yet")
+    return data
+
+
+@app.get("/compartir/", response_class=HTMLResponse)
+def compartir(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> HTMLResponse:
+    """Fixed page explaining the monthly figure, same text and number as /compartir.json."""
+    data = share.build_share(storage.list_records(conn), base_url=web.BASE_URL)
+    if data is None:
+        raise HTTPException(status_code=404, detail="no closed month yet")
+    return HTMLResponse(share.render_page(data, base_url=web.BASE_URL))
 
 
 @app.get("/api/v1/records")
