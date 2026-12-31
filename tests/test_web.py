@@ -1,11 +1,12 @@
 import json
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app import main, storage
+from app import main, storage, web
 from app.catalog import DEFAULT_CATALOG_PATH
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +56,42 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertIn("Estado general:", response.text)
         self.assertIn(updated, response.text)
         self.assertIn("Actualizado:", response.text)
+
+
+    def test_english_pages_sitemap_llms_and_reciprocal_hreflang_end_to_end(self):
+        es = self.client.get("/es/")
+        self.assertEqual(es.status_code, 200)
+        self.assertIn('lang="es"', es.text)
+        self.assertIn("Reportes y estado del catálogo", es.text)
+        self.assertIn(f'<link rel="alternate" hreflang="es" href="{web.BASE_URL}/es/">', es.text)
+        self.assertIn(f'<link rel="alternate" hreflang="en" href="{web.BASE_URL}/en/">', es.text)
+
+        en = self.client.get("/en/")
+        self.assertEqual(en.status_code, 200)
+        self.assertIn('lang="en"', en.text)
+        self.assertIn("Reports and catalog status", en.text)
+        self.assertIn(f'<link rel="alternate" hreflang="es" href="{web.BASE_URL}/es/">', en.text)
+        self.assertIn(f'<link rel="alternate" hreflang="en" href="{web.BASE_URL}/en/">', en.text)
+
+        en_status = self.client.get("/en/estado/")
+        self.assertEqual(en_status.status_code, 200)
+        self.assertIn('lang="en"', en_status.text)
+        self.assertIn("Overall status:", en_status.text)
+        self.assertIn(f'<link rel="alternate" hreflang="es" href="{web.BASE_URL}/es/estado/">', en_status.text)
+
+        sitemap = self.client.get("/sitemap.xml")
+        self.assertEqual(sitemap.status_code, 200)
+        root = ET.fromstring(sitemap.text)
+        namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = {node.text for node in root.findall("s:url/s:loc", namespace)}
+        expected = {f"{web.BASE_URL}{path}" for path in ("/es/", "/en/", "/es/estado/", "/en/estado/")}
+        self.assertEqual(locs, expected)
+
+        llms = self.client.get("/llms.txt")
+        self.assertEqual(llms.status_code, 200)
+        self.assertIn("# AutoDrive Atlas", llms.text)
+        for url in expected:
+            self.assertIn(url, llms.text)
 
 
 if __name__ == "__main__":
