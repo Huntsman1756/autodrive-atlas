@@ -1,0 +1,48 @@
+[
+  {
+    "Report ID": "10001",
+    "Report Version": "1",
+    "Same Incident ID": "INC-900",
+    "Incident Date": "2026-01-10",
+    "Make": "Waymo",
+    "Model": "Jaguar I-PACE",
+    "Automation Level": "ADS"
+  },
+  {
+    "Report ID": "10001",
+    "Report Version": "1",
+    "Same Incident ID": "INC-900",
+    "Incident Date": "2026-01-10",
+    "Make": "Waymo",
+    "Model": "Jaguar I-PACE",
+    "Automation Level": "ADS"
+  },
+  {
+    "Report ID": "10001",
+    "Report Version": "2",
+    "Same Incident ID": "INC-900",
+    "Incident Date": "2026-01-10",
+    "Make": "Waymo",
+    "Model": "Jaguar I-PACE",
+    "Automation Level": "ADS",
+    "Final Report": true
+  },
+  {
+    "Report ID": "10002",
+    "Report Version": "1",
+    "Same Incident ID": "INC-900",
+    "Incident Date": "2026-01-10",
+    "Make": "Waymo",
+    "Model": "Jaguar I-PACE",
+    "Automation Level": "ADAS"
+  },
+  {
+    "Report ID": "10003",
+    "Report Version": "1",
+    "Same Incident ID": "INC-901",
+    "Incident Date": "2026-02-03",
+    "Make": "Tesla",
+    "Model": "Model Y",
+    "Automation Level": "ADAS"
+  }
+]
