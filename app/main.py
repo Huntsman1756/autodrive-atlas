@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
-from app import storage
+from app import collector, storage
 from app.provenance import Provenance, SourcedRecord
 
 DB_PATH = os.environ.get("AUTODRIVE_DB", "data/autodrive.db")
+REPORT_KIND = "nhtsa_sgo_report"
 
 app = FastAPI(title="AutoDrive Atlas API")
 
@@ -46,3 +49,36 @@ def create_record(record: SourcedRecord, conn: Annotated[sqlite3.Connection, Dep
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return JSONResponse(status_code=201, content={"id": record_id})
+
+
+def update_accidents(
+    conn: sqlite3.Connection,
+    *,
+    client=None,
+    urls: tuple[str, ...] = collector.NHTSA_SGO_URLS,
+) -> dict[str, int]:
+    """Fetch official NHTSA SGO reports, deduplicate them and store them idempotently."""
+    rows, digest = collector.fetch_reports(urls, client=client)
+    grouped = collector.deduplicate_reports(rows)
+    provenance = {
+        "source_url": urls[0],
+        "authority": "NHTSA",
+        "verified_at": datetime.now(UTC).date().isoformat(),
+        "license": "public-domain",
+        "evidence_hash": digest,
+    }
+    reports = 0
+    for group in grouped:
+        for report in group["reports"]:
+            storage.save_report(conn, {"kind": REPORT_KIND, "payload": report, "provenance": provenance})
+            reports += 1
+    return {"reports": reports, "stored": len(storage.list_records(conn))}
+
+
+if __name__ == "__main__":
+    os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
+    connection = storage.connect(DB_PATH)
+    try:
+        print(json.dumps(update_accidents(connection)))
+    finally:
+        connection.close()

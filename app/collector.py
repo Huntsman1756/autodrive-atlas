@@ -1,15 +1,25 @@
-"""Pure parser/deduplicator for official NHTSA SGO accident reports."""
+"""Parser/deduplicator/fetcher for official NHTSA SGO accident reports."""
 
 from __future__ import annotations
 
+import csv
+import hashlib
+import io
 from typing import Any
+
+import httpx
 
 REPORT_ID = "Report ID"
 REPORT_VERSION = "Report Version"
 SAME_INCIDENT_ID = "Same Incident ID"
 
+NHTSA_SGO_URLS = (
+    "https://static.nhtsa.gov/odi/ffdd/sgo-2021-01/SGO-2021-01_Incident_Reports_ADS.csv",
+    "https://static.nhtsa.gov/odi/ffdd/sgo-2021-01/SGO-2021-01_Incident_Reports_ADAS.csv",
+)
 
-def _version_key(raw: Any) -> tuple[int, str]:
+
+def version_key(raw: Any) -> tuple[int, str]:
     text = str(raw).strip()
     return (int(text), "") if text.isdigit() else (-1, text)
 
@@ -48,7 +58,7 @@ def deduplicate_reports(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
     latest: dict[str, tuple[tuple[int, str], dict[str, Any]]] = {}
     for report in _flatten(reports):
         report_id = _require(report, REPORT_ID)
-        version = _version_key(_require(report, REPORT_VERSION))
+        version = version_key(_require(report, REPORT_VERSION))
         _require(report, SAME_INCIDENT_ID)
         if report_id not in latest or version > latest[report_id][0]:
             latest[report_id] = (version, report)
@@ -62,7 +72,30 @@ def deduplicate_reports(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for incident_id in sorted(groups):
         members = sorted(
             groups[incident_id],
-            key=lambda r: (_require(r, REPORT_ID), _version_key(_require(r, REPORT_VERSION))),
+            key=lambda r: (_require(r, REPORT_ID), version_key(_require(r, REPORT_VERSION))),
         )
         grouped.append({"same_incident_id": incident_id, "reports": members})
     return grouped
+
+
+def fetch_reports(
+    urls: tuple[str, ...] = NHTSA_SGO_URLS,
+    *,
+    client: httpx.Client | None = None,
+    timeout: float = 30.0,
+) -> tuple[list[dict[str, Any]], str]:
+    """Download the official SGO CSV exports and return (rows, sha256 of raw bytes)."""
+    http = client or httpx.Client(timeout=timeout)
+    try:
+        rows: list[dict[str, Any]] = []
+        raw = b""
+        for url in urls:
+            response = http.get(url)
+            response.raise_for_status()
+            raw += response.content
+            text = response.content.decode("utf-8-sig")
+            rows.extend(csv.DictReader(io.StringIO(text)))
+    finally:
+        if client is None:
+            http.close()
+    return rows, hashlib.sha256(raw).hexdigest()
