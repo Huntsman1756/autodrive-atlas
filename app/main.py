@@ -9,9 +9,9 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
-from app import collector, storage
+from app import collector, status, storage
 from app.provenance import Provenance, SourcedRecord
 
 DB_PATH = os.environ.get("AUTODRIVE_DB", "data/autodrive.db")
@@ -32,6 +32,18 @@ def get_conn():
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/estado.json")
+def estado_json(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> dict[str, object]:
+    """Machine-readable source status with freshness and outage alerts."""
+    return status.build_status(conn)
+
+
+@app.get("/estado", response_class=HTMLResponse)
+def estado(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> HTMLResponse:
+    """Human-readable source status page, rendered without JavaScript."""
+    return HTMLResponse(status.render_html(status.build_status(conn)))
 
 
 @app.get("/api/v1/records")
@@ -58,7 +70,14 @@ def update_accidents(
     urls: tuple[str, ...] = collector.NHTSA_SGO_URLS,
 ) -> dict[str, int]:
     """Fetch official NHTSA SGO reports, deduplicate them and store them idempotently."""
-    rows, digest = collector.fetch_reports(urls, client=client)
+    try:
+        rows, digest = collector.fetch_reports(urls, client=client)
+    except Exception as exc:
+        for url in urls:
+            storage.record_source_check(conn, url, ok=False, error=str(exc))
+        raise
+    for url in urls:
+        storage.record_source_check(conn, url, ok=True)
     grouped = collector.deduplicate_reports(rows)
     provenance = {
         "source_url": urls[0],

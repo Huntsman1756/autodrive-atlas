@@ -48,6 +48,24 @@ class PipelineE2ETest(unittest.TestCase):
     def fixture_reports(self):
         return json.loads(FIXTURE.read_text(encoding="utf-8"))
 
+    def test_successful_fetch_records_ok_checks_for_every_source_url(self):
+        self.update(self.fixture_reports())
+        checks = storage.latest_source_checks(self.conn)
+        self.assertEqual(sorted(checks), sorted(URLS))
+        self.assertTrue(all(check["ok"] for check in checks.values()))
+        self.assertTrue(all(check["checked_at"] for check in checks.values()))
+
+    def test_failed_fetch_records_down_checks_and_raises(self):
+        transport = httpx.MockTransport(lambda request: httpx.Response(503))
+        with httpx.Client(transport=transport) as client:
+            with self.assertRaises(httpx.HTTPStatusError):
+                main.update_accidents(self.conn, client=client, urls=URLS)
+        checks = storage.latest_source_checks(self.conn)
+        self.assertEqual(sorted(checks), sorted(URLS))
+        for check in checks.values():
+            self.assertFalse(check["ok"])
+            self.assertIn("503", check["error"])
+
     def test_entry_collector_storage_dedupes_and_groups(self):
         result = self.update(self.fixture_reports())
         self.assertEqual(result["stored"], 3)

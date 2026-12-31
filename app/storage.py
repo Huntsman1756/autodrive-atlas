@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import UTC, datetime
 from typing import Any
 
 from app.collector import REPORT_ID, REPORT_VERSION, SAME_INCIDENT_ID, version_key
@@ -25,6 +26,13 @@ CREATE TABLE IF NOT EXISTS records (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS records_report_unique
     ON records (kind, report_id) WHERE report_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS source_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL,
+    checked_at TEXT NOT NULL,
+    ok INTEGER NOT NULL,
+    error TEXT NOT NULL DEFAULT ''
+);
 """
 
 
@@ -131,3 +139,29 @@ def list_records(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         }
         for row in rows
     ]
+
+
+def record_source_check(
+    conn: sqlite3.Connection, url: str, ok: bool, error: str = "", checked_at: str | None = None
+) -> None:
+    """Record one collector fetch outcome so /estado can alert on a fallen source."""
+    conn.execute(
+        "INSERT INTO source_checks (url, checked_at, ok, error) VALUES (?, ?, ?, ?)",
+        (url, checked_at or datetime.now(UTC).isoformat(timespec="seconds"), 1 if ok else 0, str(error)),
+    )
+    conn.commit()
+
+
+def latest_source_checks(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """Latest recorded check per source URL, keyed by URL."""
+    rows = conn.execute("SELECT id, url, checked_at, ok, error FROM source_checks ORDER BY checked_at, id").fetchall()
+    latest: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        latest[row["url"]] = {"checked_at": row["checked_at"], "ok": bool(row["ok"]), "error": row["error"]}
+    return latest
+
+
+def last_verified_at(conn: sqlite3.Connection, url: str) -> str | None:
+    """Most recent verified_at provenance stored for records fetched from url."""
+    row = conn.execute("SELECT MAX(verified_at) FROM records WHERE source_url = ?", (url,)).fetchone()
+    return row[0]

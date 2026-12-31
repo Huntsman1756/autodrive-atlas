@@ -1,0 +1,139 @@
+import json
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app import collector, main, status, storage
+from app.catalog import DEFAULT_CATALOG_PATH, Catalog
+
+TODAY = date(2026, 1, 15)
+FRESH = "2026-01-01"
+STALE = "2025-11-01"
+ADS_URL = collector.NHTSA_SGO_URLS[0]
+ADAS_URL = collector.NHTSA_SGO_URLS[1]
+
+
+def catalog_with_verified_at(value: str) -> Catalog:
+    raw = json.loads(DEFAULT_CATALOG_PATH.read_text(encoding="utf-8"))
+    for entry in raw["entries"]:
+        entry["provenance"]["verified_at"] = value
+    return Catalog.model_validate(raw)
+
+
+def source_of(payload, url):
+    return next(source for source in payload["sources"] if source["url"] == url)
+
+
+class BuildStatusTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.conn = storage.connect(str(Path(tmp.name) / "status.sqlite"))
+        self.addCleanup(self.conn.close)
+
+    def build(self, verified_at=FRESH, **kwargs):
+        return status.build_status(self.conn, catalog_with_verified_at(verified_at), today=TODAY, **kwargs)
+
+    def test_ok_when_every_source_is_fresh(self):
+        payload = self.build()
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["alerts"], [])
+        ads = source_of(payload, ADS_URL)
+        self.assertEqual(ads["state"], "ok")
+        self.assertEqual(ads["last_verified_at"], FRESH)
+        self.assertEqual(ads["days_since_verified"], 14)
+        # The ADAS export is not in the catalog and has never been checked: no data, no alert.
+        self.assertEqual(source_of(payload, ADAS_URL)["state"], "unknown")
+
+    def test_stale_alert_when_a_source_is_verified_beyond_the_threshold(self):
+        payload = self.build(STALE)
+        self.assertEqual(payload["status"], "alert")
+        alert = next(a for a in payload["alerts"] if a["type"] == "stale")
+        self.assertEqual(alert["source"], source_of(payload, ADS_URL)["id"])
+        ads = source_of(payload, ADS_URL)
+        self.assertEqual(ads["state"], "stale")
+        self.assertEqual(ads["days_since_verified"], 75)
+        self.assertEqual(payload["fresh_after_days"], 30)
+
+    def test_freshness_threshold_is_configurable(self):
+        payload = self.build(STALE, fresh_after_days=365)
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["alerts"], [])
+
+    def test_down_alert_when_the_last_collector_check_failed(self):
+        storage.record_source_check(
+            self.conn, ADS_URL, ok=False, error="HTTP 503", checked_at="2026-01-10T00:00:00+00:00"
+        )
+        payload = self.build()
+        ads = source_of(payload, ADS_URL)
+        self.assertEqual(ads["state"], "down")
+        self.assertEqual(ads["last_check"]["ok"], False)
+        self.assertIn("HTTP 503", ads["last_check"]["error"])
+        alert = next(a for a in payload["alerts"] if a["type"] == "down")
+        self.assertEqual(alert["source"], ads["id"])
+        self.assertEqual(payload["status"], "alert")
+
+    def test_successful_check_clears_the_down_alert(self):
+        storage.record_source_check(
+            self.conn, ADS_URL, ok=False, error="HTTP 503", checked_at="2026-01-10T00:00:00+00:00"
+        )
+        storage.record_source_check(self.conn, ADS_URL, ok=True, checked_at="2026-01-12T00:00:00+00:00")
+        payload = self.build()
+        self.assertEqual(source_of(payload, ADS_URL)["state"], "ok")
+        self.assertEqual(source_of(payload, ADS_URL)["days_since_verified"], 3)
+        self.assertEqual(payload["alerts"], [])
+
+    def test_status_page_is_server_rendered_html_without_javascript(self):
+        html = status.render_html(self.build())
+        self.assertIn("<!doctype html>", html.lower())
+        self.assertNotIn("<script", html.lower())
+        self.assertIn(ADS_URL, html)
+        self.assertIn("Estado", html)
+
+
+class EstadoEndpointTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = str(Path(tmp.name) / "api.sqlite")
+
+        def override_conn():
+            conn = storage.connect(db_path)
+            try:
+                yield conn
+            finally:
+                conn.close()
+
+        main.app.dependency_overrides[main.get_conn] = override_conn
+        self.client = TestClient(main.app)
+        self.client.__enter__()
+        self.addCleanup(self.client.__exit__, None, None, None)
+        self.addCleanup(main.app.dependency_overrides.clear)
+
+    def test_estado_json_publishes_sources_and_alerts(self):
+        response = self.client.get("/estado.json")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("application/json", response.headers["content-type"])
+        payload = response.json()
+        self.assertIn(payload["status"], {"ok", "alert"})
+        self.assertGreaterEqual(len(payload["sources"]), len(collector.NHTSA_SGO_URLS))
+        urls = {source["url"] for source in payload["sources"]}
+        self.assertTrue({ADS_URL, ADAS_URL} <= urls)
+        for source in payload["sources"]:
+            self.assertIn(source["state"], {"ok", "stale", "down", "unknown"})
+
+    def test_estado_page_is_html_and_lists_the_sources(self):
+        response = self.client.get("/estado")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/html", response.headers["content-type"])
+        body = response.text.lower()
+        self.assertNotIn("<script", body)
+        self.assertIn("estado", body)
+        self.assertIn("nhtsa", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
