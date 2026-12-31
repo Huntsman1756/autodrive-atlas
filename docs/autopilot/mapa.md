@@ -1,0 +1,22 @@
+# Mapa de páginas — Observatorio de Conducción Autónoma (`autodrive.h1756.es`)
+
+Todas las páginas se sirven en HTML desde el servidor (legibles sin JavaScript), tienen URL fija permanente y existen en **español (`/es/`)** e **inglés (`/en/`)** enlazadas entre sí con `hreflang`.
+
+| Tipo | URL Español | URL Inglés | Qué muestra |
+|---|---|---|---|
+| Raíz | `/` | `/` | Redirección 302 según idioma del navegador (o `/es/` por defecto) |
+| **Portada comparativa** (piloto) | `/es/` | `/en/` | Semáforo y tabla comparativa Europa vs. Asia vs. EEUU por nivel SAE, últimas actualizaciones verificadas y cifra del mes |
+| **Matriz comparativa** | `/es/comparativa/` | `/en/comparison/` | Comparativa país por país: qué es legal hoy (pruebas, L3, L4 comercial, responsabilidad, caja negra) con filtros sencillos |
+| **Guía de niveles SAE** | `/es/niveles/` | `/en/levels/` | Explicación visual y muy sencilla de los niveles 0 a 5, con ejemplos reales y qué exige la ley en cada uno |
+| **Región Europa** | `/es/europa/` | `/en/europe/` | Marco UNECE (R157, R171, GTR ADS 2026), UE (Reg. 2022/1426) y resumen de países |
+| **Países Europa** | `/es/europa/espana/`, `/es/europa/alemania/`, `/es/europa/reino-unido/`, `/es/europa/francia/` | `/en/europe/spain/`, `/en/europe/germany/`, `/en/europe/uk/`, `/en/europe/france/` | Ficha oficial de cada país: leyes vigentes, permisos activos, enlaces a boletines oficiales y fecha de revisión |
+| **Región Asia** | `/es/asia/` | `/en/asia/` | Comparativa de modelos en Asia (estándares nacionales y zonas piloto) |
+| **Países Asia** | `/es/asia/china/`, `/es/asia/japon/`, `/es/asia/corea-del-sur/`, `/es/asia/singapur/` | `/en/asia/china/`, `/en/asia/japan/`, `/en/asia/south-korea/`, `/en/asia/singapore/` | Ficha oficial de cada país con enlace a MIIT, MLIT/NPA, MOLIT y LTA |
+| **Región EEUU** | `/es/eeuu/` | `/en/us/` | Marco federal (NHTSA) vs. permisos estatales (California y resumen estatal) |
+| **Accidentes y seguridad** | `/es/accidentes/` | `/en/accidents/` | Datos oficiales de accidentes NHTSA SGO (ADS L3-L5 vs. ADAS L2): evolución mensual, gravedad, tipos de colisión y enlace a reportes de California DMV / SafeTREC |
+| **Responsabilidad y seguros** | `/es/responsabilidad/` | `/en/liability/` | Quién es responsable legal si hay un accidente según el nivel (L2, L3, L4) en Europa, Reino Unido, EEUU y Asia, con enlace a cada ley |
+| **Preguntas más buscadas (FAQ)** | `/es/preguntas/` | `/en/faq/` | Respuestas directas y verificadas a lo que más busca la gente en Google (seguridad frente a humanos, dónde hay robotaxis, cuándo se podrán comprar) |
+| **Fuentes y metodología** | `/es/fuentes/` | `/en/sources/` | Lista completa de fuentes oficiales, fecha de última comprobación, licencias y cómo reportar un error en GitHub |
+| **Glosario sencillo** | `/es/glosario/` | `/en/glossary/` | Diccionario corto de siglas (SAE, ODD, ADS, ALKS, DCAS, MRM, DSSAD) explicado para cualquier persona |
+| **Aviso legal y privacidad** | `/es/legal/` | `/en/legal/` | Aviso legal estándar `h1756.es` (sin cookies, sin anuncios, sin seguimiento) |
+| **Datos abiertos / técnicos** | `/datos/descarga.csv`, `/status.json`, `/compartir.json`, `/llms.txt`, `/sitemap.xml`, `/robots.txt`, `/health` | (comunes) | Descarga abierta con licencia, estado de recolectores y archivos SEO/GEO |
