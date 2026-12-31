@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import main, storage, web
 from app.catalog import DEFAULT_CATALOG_PATH
+from app.map_data import DEFAULT_WORLD_ATLAS_PATH, cargar_topojson
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "catalog_links.json"
@@ -95,6 +97,8 @@ class WebSpanishPagesTest(unittest.TestCase):
                 "/en/2027/",
                 "/es/comparador/",
                 "/en/comparator/",
+                "/es/mapa/",
+                "/en/map/",
             )
         }
         self.assertEqual(locs, expected)
@@ -104,6 +108,46 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertIn("# AutoDrive Atlas", llms.text)
         for url in expected:
             self.assertIn(url, llms.text)
+
+    def test_map_pages_embed_country_data_and_local_topojson(self):
+        for path, lang, title, robotaxi in (
+            ("/es/mapa/", "es", "Mapa del robotaxi y de la conducción autónoma por país", "Sí"),
+            ("/en/map/", "en", "Robotaxi and self-driving map by country", "Yes"),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(f'lang="{lang}"', response.text)
+            self.assertIn(title, response.text)
+            block = re.search(
+                r'<script type="application/json" id="map-countries">(.*?)</script>',
+                response.text,
+                re.S,
+            )
+            self.assertIsNotNone(block, path)
+            paises = json.loads(block.group(1))
+            by_iso = {pais["iso"]: pais for pais in paises}
+            self.assertTrue(by_iso["CN"]["robotaxi_comercial"])
+            self.assertFalse(by_iso["GB"]["robotaxi_comercial"])
+            self.assertEqual(by_iso["GB"]["nivel"], "L3")
+            self.assertIn(f">CN<", response.text)
+            self.assertIn(f"><td>{robotaxi}</td>", response.text)
+            self.assertIn(f'fetch("{web.TOPOJSON_PATH}")', response.text)
+            self.assertNotIn("cdn.", response.text.lower())
+
+        topo = self.client.get(web.TOPOJSON_PATH)
+        self.assertEqual(topo.status_code, 200)
+        self.assertEqual(topo.text, DEFAULT_WORLD_ATLAS_PATH.read_text(encoding="utf-8"))
+        self.assertTrue(cargar_topojson(DEFAULT_WORLD_ATLAS_PATH))
+
+    def test_home_links_to_map_calendar_and_comparator_in_both_languages(self):
+        for path, links in (
+            ("/es/", ("/es/mapa/", "/es/2027/", "/es/comparador/")),
+            ("/en/", ("/en/map/", "/en/2027/", "/en/comparator/")),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            for link in links:
+                self.assertIn(f'href="{link}"', response.text)
 
 
 if __name__ == "__main__":

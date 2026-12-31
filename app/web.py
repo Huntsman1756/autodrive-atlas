@@ -15,15 +15,23 @@ from app import status
 from app.calendar import DEFAULT_CALENDAR_PATH, HitoCalendario, cargar_calendario, rango_fechas
 from app.catalog import DEFAULT_CATALOG_PATH, Catalog, load_catalog
 from app.comparador import DEFAULT_COMPARADOR_PATH, Comparador, cargar_comparador
-from app.map_data import cargar_paises, paises_como_csv, paises_como_dicts
+from app.map_data import (
+    DEFAULT_WORLD_ATLAS_PATH,
+    PaisMapa,
+    cargar_paises,
+    paises_como_csv,
+    paises_como_dicts,
+)
 
 BASE_URL = os.environ.get("AUTODRIVE_BASE_URL", "https://autodrive.h1756.es").rstrip("/")
+TOPOJSON_PATH = "/data/world-atlas-countries-110m.json"
 
 PAGES = (
     {"key": "home", "es": "/es/", "en": "/en/"},
     {"key": "status", "es": "/es/estado/", "en": "/en/estado/"},
     {"key": "calendar", "es": "/es/2027/", "en": "/en/2027/"},
     {"key": "comparador", "es": "/es/comparador/", "en": "/en/comparator/"},
+    {"key": "map", "es": "/es/mapa/", "en": "/en/map/"},
 )
 SITE_URLS = tuple(page[lang] for page in PAGES for lang in ("es", "en"))
 
@@ -31,8 +39,16 @@ TEXT = {
     "es": {
         "home_title": "Reportes y estado del catálogo",
         "status_title": "Estado de las fuentes — AutoDrive Atlas",
-        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a>',
-        "comparador_title": "Coche particular vs. robotaxi vs. transporte público",
+        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/mapa/">Mapa</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a>',
+        "comparador_title": "Coche particular vs. Robotaxi vs. Transporte público",
+        "map_title": "Mapa del robotaxi y de la conducción autónoma por país",
+        "map_iso": "ISO",
+        "map_country": "País",
+        "map_level": "Nivel",
+        "map_robotaxi": "Robotaxi comercial",
+        "map_robotaxi_yes": "Sí",
+        "map_robotaxi_no": "No",
+        "map_legend": "Colores por nivel SAE (L2+, L3, L4); los países con robotaxi comercial llevan contorno oscuro.",
         "comparador_source": "Fuente",
         "calendar_title": "Calendario regulatorio 2027",
         "calendar_status": {"confirmado": "confirmado", "previsto": "previsto"},
@@ -54,8 +70,16 @@ TEXT = {
     "en": {
         "home_title": "Reports and catalog status",
         "status_title": "Source status — AutoDrive Atlas",
-        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a>',
+        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/map/">Map</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a>',
         "comparador_title": "Private car vs. robotaxi vs. public transport",
+        "map_title": "Robotaxi and self-driving map by country",
+        "map_iso": "ISO",
+        "map_country": "Country",
+        "map_level": "Level",
+        "map_robotaxi": "Commercial robotaxi",
+        "map_robotaxi_yes": "Yes",
+        "map_robotaxi_no": "No",
+        "map_legend": "Colours by SAE level (L2+, L3, L4); countries with a commercial robotaxi carry a dark outline.",
         "comparador_source": "Source",
         "calendar_title": "2027 regulatory calendar",
         "calendar_status": {"confirmado": "confirmed", "previsto": "expected"},
@@ -87,6 +111,65 @@ footer { border-top: 1px solid #ccc; border-bottom: 0; margin-top: 1rem; padding
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; font-size: .95rem; }
 </style>"""
+
+
+# Paints the embedded country dataset over the local world-atlas TopoJSON, no external requests.
+MAP_JS = (
+    """<script>
+(function () {
+  // ponytail: numeric ISO map for the eight dataset countries; extend when data/map_countries.json grows.
+  var NUM = {CN: "156", US: "840", GB: "826", JP: "392", DE: "276", ES: "724", FR: "250", AE: "784"};
+  var COLOR = {"L2+": "#0969da", L3: "#9a6700", L4: "#1a7f37"};
+  var W = 720, H = 360, SVG = "http://www.w3.org/2000/svg";
+  var raw = document.getElementById("map-countries");
+  var box = document.getElementById("map-container");
+  if (!raw || !box || !window.fetch) return;
+  var paises = {};
+  JSON.parse(raw.textContent).forEach(function (p) { paises[NUM[p.iso]] = p; });
+  function puntos(topo) {
+    var s = topo.transform.scale, t = topo.transform.translate;
+    return topo.arcs.map(function (arco) {
+      var x = 0, y = 0;
+      return arco.map(function (d) {
+        x += d[0]; y += d[1];
+        return [(x * s[0] + t[0] + 180) / 360 * W, (90 - (y * s[1] + t[1])) / 180 * H];
+      });
+    });
+  }
+  function anillo(indices, arcos) {
+    var pts = [];
+    indices.forEach(function (i) {
+      var arco = i < 0 ? arcos[~i].slice().reverse() : arcos[i];
+      arco.forEach(function (p) { pts.push(p[0].toFixed(1) + "," + p[1].toFixed(1)); });
+    });
+    return "M" + pts.join("L") + "Z";
+  }
+  function path(geom, arcos) {
+    var poligonos = geom.type === "Polygon" ? [geom.arcs] : geom.arcs;
+    return poligonos.map(function (poli) {
+      return poli.map(function (a) { return anillo(a, arcos); }).join("");
+    }).join("");
+  }
+  fetch("__TOPOJSON__").then(function (r) { return r.json(); }).then(function (topo) {
+    var arcos = puntos(topo), svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("role", "img");
+    topo.objects.countries.geometries.forEach(function (g) {
+      var pais = paises[g.id];
+      var el = document.createElementNS(SVG, "path");
+      el.setAttribute("d", path(g, arcos));
+      el.setAttribute("fill", pais ? (COLOR[pais.nivel] || "#8250df") : "#e5e5e5");
+      el.setAttribute("stroke", pais && pais.robotaxi_comercial ? "#111" : "#fff");
+      el.setAttribute("stroke-width", pais && pais.robotaxi_comercial ? "1.2" : "0.3");
+      if (pais) el.setAttribute("data-iso", pais.iso);
+      svg.appendChild(el);
+    });
+    box.appendChild(svg);
+  });
+})();
+</script>"""
+    .replace("__TOPOJSON__", TOPOJSON_PATH)
+)
 
 
 def page_paths(key: str) -> dict[str, str]:
@@ -236,6 +319,30 @@ def render_comparador(comparador: Comparador, lang: str = "es") -> str:
     )
 
 
+def render_map(paises: tuple[PaisMapa, ...], lang: str = "es") -> str:
+    text = TEXT[lang]
+    rows = "".join(
+        "<tr>"
+        f'<td><a href="{escape(pais.fuente_oficial)}">{escape(pais.iso)}</a></td>'
+        f"<td>{escape(pais.nombre_es if lang == 'es' else pais.nombre_en)}</td>"
+        f"<td>{escape(pais.nivel)}</td>"
+        f"<td>{escape(text['map_robotaxi_yes'] if pais.robotaxi_comercial else text['map_robotaxi_no'])}</td>"
+        "</tr>"
+        for pais in paises
+    )
+    datos = json.dumps(paises_como_dicts(paises), ensure_ascii=False).replace("</", "<\\/")
+    body = (
+        '<div id="map-container"></div>\n'
+        f"<p>{text['map_legend']}</p>\n"
+        f"<table>\n<thead><tr><th>{text['map_iso']}</th><th>{text['map_country']}</th>"
+        f"<th>{text['map_level']}</th><th>{text['map_robotaxi']}</th></tr></thead>\n"
+        f"<tbody>{rows}</tbody>\n</table>\n"
+        f'<script type="application/json" id="map-countries">{datos}</script>\n'
+        f"{MAP_JS}"
+    )
+    return render_page(title=text["map_title"], body=body, lang=lang, paths=page_paths("map"))
+
+
 def render_sitemap() -> str:
     urls = "".join(f"  <url><loc>{escape(absolute_url(path))}</loc></url>\n" for path in SITE_URLS)
     return (
@@ -299,6 +406,20 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     @router.get(comparador_paths["en"], response_class=HTMLResponse)
     def comparador_en() -> HTMLResponse:
         return HTMLResponse(render_comparador(cargar_comparador(DEFAULT_COMPARADOR_PATH), lang="en"))
+
+    map_paths = page_paths("map")
+
+    @router.get(map_paths["es"], response_class=HTMLResponse)
+    def mapa() -> HTMLResponse:
+        return HTMLResponse(render_map(cargar_paises(), lang="es"))
+
+    @router.get(map_paths["en"], response_class=HTMLResponse)
+    def mapa_en() -> HTMLResponse:
+        return HTMLResponse(render_map(cargar_paises(), lang="en"))
+
+    @router.get(TOPOJSON_PATH)
+    def world_atlas() -> Response:
+        return Response(DEFAULT_WORLD_ATLAS_PATH.read_text(encoding="utf-8"), media_type="application/json")
 
     @router.get("/sitemap.xml")
     def sitemap() -> Response:
