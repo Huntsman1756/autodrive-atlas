@@ -182,6 +182,10 @@ class WebSpanishPagesTest(unittest.TestCase):
                 "/en/comparator/",
                 "/es/mapa/",
                 "/en/map/",
+                "/es/accidentes/",
+                "/en/accidents/",
+                "/es/responsabilidad/",
+                "/en/liability/",
             )
         }
         self.assertEqual(locs, expected)
@@ -607,6 +611,88 @@ class MapCardInteractionTest(unittest.TestCase):
         finally:
             browser.close()
             pw.stop()
+
+
+class AccidentsAndLiabilityTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = str(Path(tmp.name) / "accidents.sqlite")
+
+        def override_conn():
+            conn = storage.connect(db_path)
+            try:
+                yield conn
+            finally:
+                conn.close()
+
+        main.app.dependency_overrides[main.get_conn] = override_conn
+        self.client = TestClient(main.app)
+        self.client.__enter__()
+        self.addCleanup(self.client.__exit__, None, None, None)
+        self.addCleanup(main.app.dependency_overrides.clear)
+        reports = json.loads(
+            (ROOT / "tests" / "fixtures" / "nhtsa_sgo_reports.json").read_text(encoding="utf-8")
+        )
+        provenance = {
+            "source_url": main.collector.NHTSA_SGO_URLS[0],
+            "authority": "NHTSA",
+            "verified_at": "2026-12-31",
+            "license": "public-domain",
+            "evidence_hash": "a" * 64,
+        }
+        conn = storage.connect(db_path)
+        try:
+            for group in main.collector.deduplicate_reports(reports):
+                for report in group["reports"]:
+                    storage.save_report(
+                        conn,
+                        {"kind": main.REPORT_KIND, "payload": report, "provenance": provenance},
+                    )
+        finally:
+            conn.close()
+
+    def test_accidents_page_has_svg_chart_accessible_table_and_assisted_driving_figure(self):
+        for path, figure, caption in (
+            (
+                "/es/accidentes/",
+                r"<strong>\d+</strong> [^<]*conducción asistida \(ADAS\)",
+                "Incidentes mensuales",
+            ),
+            (
+                "/en/accidents/",
+                r"<strong>\d+</strong> [^<]*assisted driving \(ADAS\)",
+                "Monthly crashes",
+            ),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.text
+            self.assertRegex(html, r'<svg class="accidents-chart"[^>]*role="img"')
+            self.assertIn("aria-label=", html)
+            self.assertIn('<caption class="sr-only">', html)
+            self.assertIn(caption, html)
+            self.assertRegex(html, figure)
+            self.assertNotIn("autónoma (ADAS)", html)
+            self.assertNotIn("autonomous driving (ADAS)", html)
+            self.assertIn(main.collector.NHTSA_SGO_URLS[0], html)
+
+    def test_liability_page_returns_200_with_catalog_country_block(self):
+        catalog = json.loads(DEFAULT_CATALOG_PATH.read_text(encoding="utf-8"))
+        self.assertTrue(any(e["payload"]["jurisdiction"] == "DE" for e in catalog["entries"]))
+        for path, country, party in (
+            ("/es/responsabilidad/", "Alemania", "Operador autorizado"),
+            ("/en/liability/", "Germany", "Authorised operator"),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            self.assertIn('<caption class="sr-only">', response.text)
+            row = re.search(
+                rf'<tr><th scope="row">{country}</th>.*?</tr>', response.text, re.S
+            )
+            self.assertIsNotNone(row, path)
+            self.assertIn(party, row.group(0))
+            self.assertIn("https://", row.group(0))
 
 
 if __name__ == "__main__":

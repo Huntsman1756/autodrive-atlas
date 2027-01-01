@@ -44,6 +44,8 @@ PAGES = (
     {"key": "calendar", "es": "/es/2027/", "en": "/en/2027/"},
     {"key": "comparador", "es": "/es/comparador/", "en": "/en/comparator/"},
     {"key": "map", "es": "/es/mapa/", "en": "/en/map/"},
+    {"key": "accidents", "es": "/es/accidentes/", "en": "/en/accidents/"},
+    {"key": "liability", "es": "/es/responsabilidad/", "en": "/en/liability/"},
 )
 SITE_URLS = tuple(page[lang] for page in PAGES for lang in ("es", "en"))
 MONTHS_ES = (
@@ -117,7 +119,7 @@ TEXT = {
     "es": {
         "home_title": "¿Puede conducir solo un coche hoy en mi país?",
         "status_title": "Estado de las fuentes — AutoDrive Atlas",
-        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/mapa/">Mapa</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a>',
+        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/mapa/">Mapa</a> · <a href="/es/accidentes/">Accidentes</a> · <a href="/es/responsabilidad/">Responsabilidad</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a>',
         "comparador_title": "Coche particular vs. Robotaxi vs. Transporte público",
         "map_title": "Mapa del robotaxi y de la conducción autónoma por país",
         "map_country": "País",
@@ -144,6 +146,23 @@ TEXT = {
         "calendar_status": {"confirmado": "confirmado", "previsto": "previsto"},
         "calendar_source": "Fuente",
         "calendar_date": "Fecha",
+        "accidents_title": "Accidentes de conducción asistida (ADAS) y conducción autónoma (ADS)",
+        "accidents_adas": "Conducción asistida (ADAS)",
+        "accidents_ads": "Conducción autónoma (ADS)",
+        "accidents_month": "Mes",
+        "accidents_lead": "Incidentes notificados a la NHTSA en sus informes SGO, separados por nivel de automatización.",
+        "accidents_totals": "Los informes SGO de la NHTSA registran {adas} incidentes con conducción asistida (ADAS) y {ads} con conducción autónoma (ADS).",
+        "accidents_chart_aria": "Gráfica de barras: incidentes mensuales notificados a la NHTSA con conducción asistida (ADAS) frente a conducción autónoma (ADS). Los mismos datos están en la tabla siguiente.",
+        "accidents_table_caption": "Incidentes mensuales notificados a la NHTSA con conducción asistida (ADAS) y con conducción autónoma (ADS)",
+        "accidents_empty": "Sin datos todavía.",
+        "accidents_source": "Fuente: informes de incidentes SGO de la NHTSA",
+        "liability_title": "Responsabilidad legal en accidentes de conducción autónoma",
+        "liability_lead": "Quién responde si hay un accidente, según el nivel SAE y la norma de cada país o jurisdicción.",
+        "liability_place": "País o jurisdicción",
+        "liability_levels": "Niveles SAE",
+        "liability_party": "Responsable legal",
+        "liability_rules": "Normas y fuentes oficiales",
+        "liability_caption": "Responsable legal por país o jurisdicción y nivel SAE",
         "calendar_event": "Hito",
         "calendar_region": "Región",
         "calendar_estado": "Estado",
@@ -181,7 +200,7 @@ TEXT = {
     "en": {
         "home_title": "Can a car drive itself in my country today?",
         "status_title": "Source status — AutoDrive Atlas",
-        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/map/">Map</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a>',
+        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/map/">Map</a> · <a href="/en/accidents/">Accidents</a> · <a href="/en/liability/">Liability</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a>',
         "comparador_title": "Private car vs. robotaxi vs. public transport",
         "map_title": "Robotaxi and self-driving map by country",
         "map_country": "Country",
@@ -208,6 +227,23 @@ TEXT = {
         "calendar_status": {"confirmado": "confirmed", "previsto": "expected"},
         "calendar_source": "Source",
         "calendar_date": "Date",
+        "accidents_title": "Crashes involving assisted driving (ADAS) and autonomous driving (ADS)",
+        "accidents_adas": "Assisted driving (ADAS)",
+        "accidents_ads": "Autonomous driving (ADS)",
+        "accidents_month": "Month",
+        "accidents_lead": "Crashes reported to NHTSA in its SGO reports, split by automation level.",
+        "accidents_totals": "NHTSA SGO reports record {adas} crashes involving assisted driving (ADAS) and {ads} involving autonomous driving (ADS).",
+        "accidents_chart_aria": "Bar chart: monthly crashes reported to NHTSA involving assisted driving (ADAS) versus autonomous driving (ADS). The same figures are in the table below.",
+        "accidents_table_caption": "Monthly crashes reported to NHTSA involving assisted driving (ADAS) and autonomous driving (ADS)",
+        "accidents_empty": "No data yet.",
+        "accidents_source": "Source: NHTSA SGO incident reports",
+        "liability_title": "Legal liability in autonomous driving crashes",
+        "liability_lead": "Who is liable after a crash, by SAE level and by each country's or jurisdiction's rules.",
+        "liability_place": "Country or jurisdiction",
+        "liability_levels": "SAE levels",
+        "liability_party": "Responsible party",
+        "liability_rules": "Rules and official sources",
+        "liability_caption": "Responsible party by country or jurisdiction and SAE level",
         "calendar_event": "Milestone",
         "calendar_region": "Region",
         "calendar_estado": "Status",
@@ -1139,6 +1175,260 @@ def render_country(catalog: Catalog, iso: str, lang: str = "es") -> str:
     )
 
 
+JURISDICTION_NAMES = {
+    "UNECE": {"es": "UNECE", "en": "UNECE"},
+    "EU": {"es": "Unión Europea", "en": "European Union"},
+    "US-FED": {"es": "EEUU (federal)", "en": "United States (federal)"},
+    "US-CA": {"es": "California", "en": "California"},
+}
+# SAE levels as written in the catalog -> key of the liability wording per level.
+LIABILITY_BY_LEVEL = {"L0": "L2+", "L1": "L2+", "L2": "L2+", "L3": "L3", "L4": "L4", "L5": "L4"}
+
+ACCIDENTS_STYLE = """<style>
+.accidents-chart { display: block; width: 100%; height: auto; max-width: 760px; }
+.chart-key { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
+.chart-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.chart-key .key-adas::before { background: var(--cat-1); }
+.chart-key .key-ads::before { background: var(--cat-2); }
+</style>"""
+
+
+def _month_parts(month: str) -> tuple[int, int] | None:
+    match = re.fullmatch(r"(\d{4})-(\d{2})", month)
+    if not match or not 1 <= int(match.group(2)) <= 12:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def _month_label(month: str, lang: str, short: bool = False) -> str:
+    parts = _month_parts(month)
+    if not parts:
+        return month
+    year, number = parts
+    names = MONTHS_ES if lang == "es" else MONTHS_EN
+    name = names[number - 1]
+    if lang == "en":
+        return f"{name[:3] if short else name} {year}"
+    return f"{name[:3]} {year}" if short else f"{name} de {year}"
+
+
+def _accident_counts(records: Any) -> tuple[list[dict[str, Any]], dict[str, int], str]:
+    """Distinct incidents per month and automation level (ADS vs ADAS)."""
+    from app import collector, share
+
+    per_month: dict[str, dict[str, set[str]]] = {}
+    totals: dict[str, set[str]] = {"ADAS": set(), "ADS": set()}
+    verified_at = ""
+    for record in records:
+        payload = record.get("payload", {})
+        verified_at = max(verified_at, str(record.get("verified_at") or ""))
+        month = share._month(record, "Incident Date")
+        level = str(payload.get("Automation Level") or "").strip().upper()
+        if not month or level not in totals:
+            continue
+        incident = str(
+            payload.get(collector.SAME_INCIDENT_ID) or payload.get(collector.REPORT_ID) or ""
+        ).strip()
+        if not incident:
+            continue
+        per_month.setdefault(month, {"ADAS": set(), "ADS": set()})[level].add(incident)
+        totals[level].add(incident)
+    rows = [
+        {
+            "month": month,
+            "adas": len(per_month[month]["ADAS"]),
+            "ads": len(per_month[month]["ADS"]),
+        }
+        for month in sorted(per_month)[-12:]
+    ]
+    return rows, {level: len(ids) for level, ids in totals.items()}, verified_at
+
+
+def _accidents_svg(
+    rows: list[dict[str, Any]], lang: str, text: dict[str, Any]
+) -> str:
+    width, height = 640, 240
+    left, right, top, bottom = 44, 12, 18, 34
+    plot = height - top - bottom
+    baseline = top + plot
+    max_value = max((max(row["adas"], row["ads"]) for row in rows), default=0) or 1
+    adas_bars: list[str] = []
+    ads_bars: list[str] = []
+    labels: list[str] = []
+    if rows:
+        group = (width - left - right) / len(rows)
+        bar = max(4.0, min(14.0, group * 0.28))
+        step = max(1, len(rows) // 6)
+        for index, row in enumerate(rows):
+            center = left + group * (index + 0.5)
+            for key, bars, offset in (("adas", adas_bars, -(bar + 1)), ("ads", ads_bars, 1)):
+                h = round(row[key] / max_value * plot, 1)
+                bars.append(
+                    f'<rect x="{round(center + offset, 1)}" y="{round(baseline - h, 1)}"'
+                    f' width="{round(bar, 1)}" height="{h}"/>'
+                )
+            if index % step == 0 or index == len(rows) - 1:
+                labels.append(
+                    f'<text x="{round(center, 1)}" y="{baseline + 16}" text-anchor="middle"'
+                    f' font-size="10" fill="var(--text-3)">'
+                    f'{escape(_month_label(row["month"], lang, short=True))}</text>'
+                )
+    else:
+        labels.append(
+            f'<text x="{width // 2}" y="{height // 2}" text-anchor="middle"'
+            f' font-size="12" fill="var(--text-3)">{escape(text["accidents_empty"])}</text>'
+        )
+    axis = (
+        f'<line x1="{left}" y1="{baseline}" x2="{width - right}" y2="{baseline}"'
+        ' stroke="var(--border-strong)" stroke-width="1"/>'
+    )
+    series = (
+        f'<g fill="var(--cat-1)"><title>{escape(text["accidents_adas"])}</title>{"".join(adas_bars)}</g>'
+        f'<g fill="var(--cat-2)"><title>{escape(text["accidents_ads"])}</title>{"".join(ads_bars)}</g>'
+    )
+    return (
+        f'<svg class="accidents-chart" viewBox="0 0 {width} {height}" role="img"'
+        f' aria-label="{escape(text["accidents_chart_aria"])}">'
+        f'<title>{escape(text["accidents_title"])}</title>'
+        f'{axis}{series}{"".join(labels)}</svg>'
+    )
+
+
+def render_accidents(records: Any, lang: str = "es") -> str:
+    """Monthly ADS vs ADAS crash evolution: server SVG plus the equivalent table."""
+    from app import collector
+
+    text = TEXT[lang]
+    rows, totals, verified_at = _accident_counts(records)
+    totals_line = text["accidents_totals"].format(
+        adas=f'<strong>{totals["ADAS"]}</strong>', ads=f'<strong>{totals["ADS"]}</strong>'
+    )
+    key = (
+        '<p class="chart-key">'
+        f'<span class="key-adas">{escape(text["accidents_adas"])}</span>'
+        f'<span class="key-ads">{escape(text["accidents_ads"])}</span></p>'
+    )
+    if rows:
+        table_rows = "".join(
+            "<tr>"
+            f'<th scope="row">{escape(_month_label(row["month"], lang))}</th>'
+            f'<td><span class="cell-label">{escape(text["accidents_adas"])}</span>{row["adas"]}</td>'
+            f'<td><span class="cell-label">{escape(text["accidents_ads"])}</span>{row["ads"]}</td>'
+            "</tr>"
+            for row in rows
+        )
+    else:
+        table_rows = f'<tr><td colspan="3">{escape(text["accidents_empty"])}</td></tr>'
+    table = (
+        '<div class="table-wrap stack"><table>'
+        f'<caption class="sr-only">{escape(text["accidents_table_caption"])}</caption>'
+        f'<thead><tr><th scope="col">{escape(text["accidents_month"])}</th>'
+        f'<th scope="col">{escape(text["accidents_adas"])}</th>'
+        f'<th scope="col">{escape(text["accidents_ads"])}</th></tr></thead>'
+        f'<tbody>{table_rows}</tbody></table></div>'
+    )
+    ads_url, adas_url = collector.NHTSA_SGO_URLS
+    updated = (
+        f' · {escape(text["home_updated"])} <time datetime="{escape(verified_at)}">'
+        f"{escape(_iso_date(verified_at))}</time>"
+        if verified_at
+        else ""
+    )
+    source = (
+        f'<p class="fresh">{escape(text["accidents_source"])}: '
+        f'<a href="{escape(ads_url)}">CSV ADS</a> · <a href="{escape(adas_url)}">CSV ADAS</a>'
+        f"{updated}</p>"
+    )
+    body = (
+        f'<p class="lead">{escape(text["accidents_lead"])}</p>\n'
+        f"<p>{totals_line}</p>\n"
+        f"{_accidents_svg(rows, lang, text)}\n"
+        f"{key}\n"
+        f"{table}\n"
+        f"{source}"
+    )
+    return render_page(
+        title=text["accidents_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("accidents"),
+        extra_style=HOME_STYLE + ACCIDENTS_STYLE,
+    )
+
+
+def _jurisdiction_name(code: str, text: dict[str, Any], lang: str) -> str:
+    if code in text["home_countries"]:
+        return text["home_countries"][code]
+    return JURISDICTION_NAMES.get(code, {}).get(lang, code)
+
+
+def render_liability(catalog: Catalog, lang: str = "es") -> str:
+    """Who is liable after a crash, per country or jurisdiction in the catalog."""
+    text = TEXT[lang]
+    order = {region: index for index, region in enumerate(REGIONS)}
+    groups: dict[str, list[Any]] = {}
+    for entry in catalog.entries:
+        groups.setdefault(entry.payload.jurisdiction, []).append(entry)
+    ordered = sorted(
+        groups.items(), key=lambda item: order.get(item[1][0].payload.region, len(REGIONS))
+    )
+    rows = []
+    for code, entries in ordered:
+        verified = [entry for entry in entries if entry.provenance.verificado] or entries
+        levels = sorted(
+            {level for entry in verified for level in entry.payload.sae_levels},
+            key=lambda level: int(level[1:]) if level[1:].isdigit() else 99,
+        )
+        liability = " · ".join(
+            f"{level}: {RESPONSABLE_POR_NIVEL[lang][LIABILITY_BY_LEVEL[level]]}"
+            for level in levels
+            if level in LIABILITY_BY_LEVEL
+        ) or text["no_data"]
+        sources = " · ".join(
+            f'<a href="{escape(entry.provenance.source_url)}">{escape(entry.payload.instrument)}</a>'
+            + ("" if entry.provenance.verificado else f' <em>{escape(text["unconfirmed"])}</em>')
+            for entry in entries
+        )
+        rows.append(
+            "<tr>"
+            f'<th scope="row">{escape(_jurisdiction_name(code, text, lang))}</th>'
+            f'<td><span class="cell-label">{escape(text["liability_levels"])}</span>'
+            f'{escape(", ".join(levels) or text["no_data"])}</td>'
+            f'<td><span class="cell-label">{escape(text["liability_party"])}</span>{escape(liability)}</td>'
+            f'<td><span class="cell-label">{escape(text["liability_rules"])}</span>{sources}</td>'
+            "</tr>"
+        )
+    updated = max((entry.provenance.verified_at for entry in catalog.entries), default="")
+    updated_html = (
+        f' · {escape(text["home_updated"])} <time datetime="{escape(updated)}">'
+        f"{escape(_iso_date(updated))}</time>"
+        if updated
+        else ""
+    )
+    table = (
+        '<div class="table-wrap stack"><table>'
+        f'<caption class="sr-only">{escape(text["liability_caption"])}</caption>'
+        f'<thead><tr><th scope="col">{escape(text["liability_place"])}</th>'
+        f'<th scope="col">{escape(text["liability_levels"])}</th>'
+        f'<th scope="col">{escape(text["liability_party"])}</th>'
+        f'<th scope="col">{escape(text["liability_rules"])}</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
+    )
+    body = (
+        f'<p class="lead">{escape(text["liability_lead"])}</p>\n'
+        f"{table}\n"
+        f'<p class="fresh">{escape(text["entries"])}: <strong>{len(catalog.entries)}</strong>'
+        f"{updated_html}</p>"
+    )
+    return render_page(
+        title=text["liability_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("liability"),
+        extra_style=HOME_STYLE,
+    )
+
+
 def render_sitemap() -> str:
     urls = "".join(f"  <url><loc>{escape(absolute_url(path))}</loc></url>\n" for path in SITE_URLS)
     return (
@@ -1263,6 +1553,30 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
         for lang in ("es", "en"):
             path = f"{REGION_PREFIX[lang][spec['region']]}{spec[lang]}/"
             router.add_api_route(path, country_route(iso, lang), response_class=HTMLResponse)
+
+    accidents_paths = page_paths("accidents")
+
+    @router.get(accidents_paths["es"], response_class=HTMLResponse)
+    def accidentes(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
+        from app import storage
+
+        return HTMLResponse(render_accidents(storage.iter_incidents(conn), lang="es"))
+
+    @router.get(accidents_paths["en"], response_class=HTMLResponse)
+    def accidents_en(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
+        from app import storage
+
+        return HTMLResponse(render_accidents(storage.iter_incidents(conn), lang="en"))
+
+    liability_paths = page_paths("liability")
+
+    @router.get(liability_paths["es"], response_class=HTMLResponse)
+    def responsabilidad() -> HTMLResponse:
+        return HTMLResponse(render_liability(load_catalog(DEFAULT_CATALOG_PATH), lang="es"))
+
+    @router.get(liability_paths["en"], response_class=HTMLResponse)
+    def liability_en() -> HTMLResponse:
+        return HTMLResponse(render_liability(load_catalog(DEFAULT_CATALOG_PATH), lang="en"))
 
     @router.get(TOPOJSON_PATH)
     def world_atlas() -> Response:
