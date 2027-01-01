@@ -161,8 +161,11 @@ class PipelineE2ETest(unittest.TestCase):
                 self.assertEqual(by_iso["CN"]["nivel"], "L4")
                 self.assertTrue(by_iso["CN"]["robotaxi_comercial"])
                 self.assertIn("CN", by_iso)
-                self.assertIn(f"><td>{robotaxi}</td>", response.text)
-                self.assertIn(f'fetch("{web.TOPOJSON_PATH}")', response.text)
+                row = re.search(r'<tr><th scope="row">China</th>(.*?)</tr>', response.text, re.S)
+                self.assertIsNotNone(row, path)
+                self.assertIn(f"<td>{robotaxi}</td>", row.group(0))
+                self.assertIn("<svg", response.text)
+                self.assertIn("<path", response.text)
             self.assertEqual(client.get(web.TOPOJSON_PATH).status_code, 200)
             self.assertIn("GB 44721-2026", client.get("/es/2027/").text)
             self.assertIn(

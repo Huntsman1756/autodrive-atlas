@@ -5,12 +5,13 @@ import unittest
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi.testclient import TestClient
 
 from app import main, share, storage, web
 from app.catalog import DEFAULT_CATALOG_PATH, CatalogEntry
-from app.map_data import DEFAULT_WORLD_ATLAS_PATH, cargar_topojson
+from app.map_data import DEFAULT_MAP_PATH, DEFAULT_WORLD_ATLAS_PATH, cargar_paises, cargar_topojson
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "catalog_links.json"
@@ -182,9 +183,9 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertIn(url, llms.text)
 
     def test_map_pages_embed_country_data_and_local_topojson(self):
-        for path, lang, title, robotaxi in (
-            ("/es/mapa/", "es", "Mapa del robotaxi y de la conducción autónoma por país", "Sí"),
-            ("/en/map/", "en", "Robotaxi and self-driving map by country", "Yes"),
+        for path, lang, title, robotaxi, china in (
+            ("/es/mapa/", "es", "Mapa del robotaxi y de la conducción autónoma por país", "Sí", "China"),
+            ("/en/map/", "en", "Robotaxi and self-driving map by country", "Yes", "China"),
         ):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
@@ -201,15 +202,57 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertTrue(by_iso["CN"]["robotaxi_comercial"])
             self.assertFalse(by_iso["GB"]["robotaxi_comercial"])
             self.assertEqual(by_iso["GB"]["nivel"], "L3")
-            self.assertIn(f">CN<", response.text)
-            self.assertIn(f"><td>{robotaxi}</td>", response.text)
-            self.assertIn(f'fetch("{web.TOPOJSON_PATH}")', response.text)
+            row = re.search(rf'<tr><th scope="row">{china}</th>(.*?)</tr>', response.text, re.S)
+            self.assertIsNotNone(row, path)
+            self.assertIn(f"<td>{robotaxi}</td>", row.group(0))
             self.assertNotIn("cdn.", response.text.lower())
 
         topo = self.client.get(web.TOPOJSON_PATH)
         self.assertEqual(topo.status_code, 200)
         self.assertEqual(topo.text, DEFAULT_WORLD_ATLAS_PATH.read_text(encoding="utf-8"))
         self.assertTrue(cargar_topojson(DEFAULT_WORLD_ATLAS_PATH))
+
+    def test_map_page_renders_svg_and_accessible_table_end_to_end(self):
+        geometrias = cargar_topojson(DEFAULT_WORLD_ATLAS_PATH)
+        for path, header, countries in (
+            (
+                "/es/mapa/",
+                "Nivel legal",
+                (("Estados Unidos", "L4"), ("España", "L2+"), ("China", "L4")),
+            ),
+            (
+                "/en/map/",
+                "Legal level",
+                (("United States", "L4"), ("Spain", "L2+"), ("China", "L4")),
+            ),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            html = response.text
+            self.assertIn("<svg", html)
+            self.assertIn('viewBox="0 0 720 360"', html)
+            self.assertEqual(html.count("<path"), len(geometrias))
+            spain = "España" if "es" in path else "Spain"
+            self.assertRegex(html, rf'<path[^>]*aria-label="{spain}"[^>]*><title>{spain}</title>')
+            self.assertRegex(html, r'<path[^>]*aria-label="China"[^>]*><title>China</title>')
+            self.assertIn("<caption", html)
+            self.assertIn(header, html)
+            for name, level in countries:
+                row = re.search(rf'<tr><th scope="row">{name}</th>(.*?)</tr>', html, re.S)
+                self.assertIsNotNone(row, f"{path} {name}")
+                self.assertIn(f"<td>{level}</td>", row.group(1))
+                self.assertIn('href="https://', row.group(1))
+            for column in ("Robotaxi", "Responsable legal" if "es" in path else "Responsible party"):
+                self.assertIn(column, html)
+            # No third-party requests: only our own URLs and the dataset's official sources.
+            allowed_hosts = {urlparse(web.BASE_URL).netloc} | {
+                urlparse(pais.fuente_oficial).netloc for pais in cargar_paises(DEFAULT_MAP_PATH)
+            }
+            for url in re.findall(r'(?:href|src)="(https?://[^"]+)"', html):
+                self.assertIn(urlparse(url).netloc, allowed_hosts, url)
+            self.assertNotIn("googleapis", html.lower())
+            self.assertNotIn("<script src", html)
+            self.assertNotIn("@import", html)
 
     def test_home_links_to_map_calendar_and_comparator_in_both_languages(self):
         for path, links in (
