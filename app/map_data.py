@@ -141,8 +141,19 @@ def topojson_a_svg(topo: object) -> tuple[GeometriaSvg, ...]:
             puntos.extend(reversed(arcos[~indice]) if indice < 0 else arcos[indice])
         if not puntos:
             return ""
-        x0, y0 = puntos[0]
-        return f"M{x0:g},{y0:g}" + "".join(f"L{x:g},{y:g}" for x, y in puntos[1:]) + "Z"
+        # Rings that cross the antimeridian (longitude jump > 180°, i.e. more than half the
+        # map width) are cut into separate closed subpaths instead of drawing a ray across.
+        tramos: list[list[tuple[float, float]]] = [[puntos[0]]]
+        for x, y in puntos[1:]:
+            if abs(x - tramos[-1][-1][0]) > SVG_ANCHO / 2:
+                tramos.append([(x, y)])
+            else:
+                tramos[-1].append((x, y))
+        return "".join(
+            f"M{tramo[0][0]:g},{tramo[0][1]:g}" + "".join(f"L{x:g},{y:g}" for x, y in tramo[1:]) + "Z"
+            for tramo in tramos
+            if len(tramo) > 1
+        )
 
     resultado: list[GeometriaSvg] = []
     for geometria in geometrias:
