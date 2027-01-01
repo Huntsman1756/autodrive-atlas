@@ -13,6 +13,7 @@ Todas las páginas se sirven en HTML desde el servidor (legibles sin JavaScript)
 | **Región Asia** | `/es/asia/` | `/en/asia/` | Comparativa de modelos en Asia (estándares nacionales y zonas piloto) |
 | **Países Asia** | `/es/asia/china/`, `/es/asia/japon/`, `/es/asia/corea-del-sur/`, `/es/asia/singapur/` | `/en/asia/china/`, `/en/asia/japan/`, `/en/asia/south-korea/`, `/en/asia/singapore/` | Ficha oficial de cada país con enlace a MIIT, MLIT/NPA, MOLIT y LTA |
 | **Región EEUU** | `/es/eeuu/` | `/en/us/` | Marco federal (NHTSA) vs. permisos estatales (California y resumen estatal) |
+| **Países EEUU** | `/es/eeuu/estados-unidos/` | `/en/us/united-states/` | Ficha oficial del país: nivel SAE vigente, responsable legal y fuentes oficiales del catálogo |
 | **Accidentes y seguridad** | `/es/accidentes/` | `/en/accidents/` | Datos oficiales de accidentes NHTSA SGO (ADS L3-L5 vs. ADAS L2): evolución mensual, gravedad, tipos de colisión y enlace a reportes de California DMV / SafeTREC |
 | **Responsabilidad y seguros** | `/es/responsabilidad/` | `/en/liability/` | Quién es responsable legal si hay un accidente según el nivel (L2, L3, L4) en Europa, Reino Unido, EEUU y Asia, con enlace a cada ley |
 | **Preguntas más buscadas (FAQ)** | `/es/preguntas/` | `/en/faq/` | Respuestas directas y verificadas a lo que más busca la gente en Google (seguridad frente a humanos, dónde hay robotaxis, cuándo se podrán comprar) |
