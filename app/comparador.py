@@ -62,6 +62,7 @@ class FilaComparador(BaseModel):
     transporte_publico: Texto
     fuente: str
     catalogo_id: str | None = None
+    verificado: bool = True
 
     @field_validator("fuente")
     @classmethod

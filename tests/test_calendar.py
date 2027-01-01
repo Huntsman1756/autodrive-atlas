@@ -29,6 +29,7 @@ class CalendarDatasetTest(unittest.TestCase):
             self.assertTrue(hito.region)
             self.assertIn(hito.estado, ("confirmado", "previsto"))
             self.assertTrue(hito.fuente.startswith("https://"))
+            self.assertTrue(hito.catalogo_id)
         titles = " ".join(hito.titulo for hito in hitos)
         for expected in ("GB 44721-2026", "Reino Unido", "UNECE", "GTR ADS", "DGT ES-AV", "Japón", "EEUU"):
             self.assertIn(expected, titles)
@@ -40,6 +41,9 @@ class CalendarDatasetTest(unittest.TestCase):
         china = next(hito for hito in hitos if "GB 44721-2026" in hito.titulo)
         self.assertEqual(china.fecha, "2027-07-01")
         self.assertEqual(rango_fechas(china), (date(2027, 7, 1), date(2027, 7, 1)))
+        uncee = next(hito for hito in hitos if "UNECE" in hito.titulo)
+        self.assertEqual(uncee.estado, "confirmado")
+        self.assertEqual(rango_fechas(uncee), (date(2026, 6, 24), date(2026, 6, 24)))
 
     def test_approximate_dates_resolve_to_ranges(self):
         self.assertEqual(
@@ -127,8 +131,8 @@ class CalendarRoutesTest(unittest.TestCase):
             self.assertEqual(event["@context"], "https://schema.org")
             self.assertTrue(event["name"])
             self.assertTrue(event["description"])
-            self.assertRegex(event["startDate"], r"^2027-\d{2}-\d{2}$")
-            self.assertRegex(event["endDate"], r"^2027-\d{2}-\d{2}$")
+            self.assertRegex(event["startDate"], r"^20\d{2}-\d{2}-\d{2}$")
+            self.assertRegex(event["endDate"], r"^20\d{2}-\d{2}-\d{2}$")
             self.assertLessEqual(event["startDate"], event["endDate"])
             self.assertTrue(event["url"].startswith("https://"))
         self.assertEqual(
@@ -140,6 +144,8 @@ class CalendarRoutesTest(unittest.TestCase):
         self.assertEqual(china["endDate"], "2027-07-01")
         uk = next(event for event in events if event["name"] == uk_name)
         self.assertEqual((uk["startDate"], uk["endDate"]), ("2027-07-01", "2027-12-31"))
+        uncee = next(event for event in events if "UNECE" in event["name"])
+        self.assertEqual((uncee["startDate"], uncee["endDate"]), ("2026-06-24", "2026-06-24"))
 
     def test_spanish_calendar_route(self):
         hitos = cargar_calendario(DEFAULT_CALENDAR_PATH)
@@ -149,6 +155,12 @@ class CalendarRoutesTest(unittest.TestCase):
         for text in ("GB 44721-2026", "Reino Unido", "UNECE", "GTR ADS", "DGT ES-AV", "Japón", "EEUU"):
             response = self.client.get("/es/2027/")
             self.assertIn(text, response.text)
+
+    def test_unverified_milestones_render_as_unconfirmed(self):
+        es = self.client.get("/es/2027/").text
+        en = self.client.get("/en/2027/").text
+        self.assertIn("sin confirmar", es)
+        self.assertIn("unconfirmed", en)
 
     def test_english_calendar_route(self):
         hitos = cargar_calendario(DEFAULT_CALENDAR_PATH)
