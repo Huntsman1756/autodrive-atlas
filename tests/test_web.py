@@ -305,6 +305,145 @@ class WebSpanishPagesTest(unittest.TestCase):
                 self.assertIn(column, html)
             self.assertEqual(len(re.findall(r"<tr><th scope=\"row\">", html)), len(paises), path)
 
+    def test_modern_css_and_wcag_media_queries_are_served(self):
+        for path in ("/es/", "/es/mapa/"):
+            html = self.client.get(path).text
+            for token in (
+                "@layer",
+                "@container",
+                "light-dark()",
+                "@view-transition",
+                "prefers-reduced-motion",
+                "prefers-contrast: more",
+                ":focus-visible",
+            ):
+                self.assertIn(token, html, f"{path} {token}")
+            self.assertNotIn("<script src", html)
+            self.assertNotIn("@import", html)
+
+    def test_map_verified_source_seal_uses_native_popover_and_official_link(self):
+        html = self.client.get("/es/mapa/").text
+        catalog = web.load_catalog(DEFAULT_CATALOG_PATH)
+        verified_at = max(
+            entry.provenance.verified_at
+            for entry in catalog.entries
+            if entry.payload.jurisdiction == "ES"
+        )
+        self.assertIn("Fuente verificada", html)
+        self.assertIn('class="seal"', html)
+        self.assertRegex(html, r'popovertarget="seal-map-ES"')
+        popover = re.search(
+            r'<div class="seal-pop" id="seal-map-ES" popover>(.*?)</div>', html, re.S
+        )
+        self.assertIsNotNone(popover)
+        self.assertIn("DGT", popover.group(1))
+        self.assertIn(web._iso_date(verified_at), popover.group(1))
+        self.assertIn('href="https://www.dgt.es/', popover.group(1))
+
+    def test_map_seal_date_is_per_country_and_sin_dato_without_entries(self):
+        catalog = web.load_catalog(DEFAULT_CATALOG_PATH)
+
+        def entry_with(entry, verified_at):
+            return entry.model_copy(
+                update={
+                    "provenance": entry.provenance.model_copy(
+                        update={"verified_at": verified_at}
+                    )
+                }
+            )
+
+        entries = tuple(
+            entry_with(entry, "2025-03-04")
+            if entry.payload.jurisdiction == "ES"
+            else entry_with(entry, "2024-02-03")
+            if entry.payload.jurisdiction in ("US-CA", "US-FED")
+            else entry
+            for entry in catalog.entries
+        )
+        html = web.render_map(
+            cargar_paises(DEFAULT_MAP_PATH),
+            geometrias=(),
+            catalog=catalog.model_copy(update={"entries": entries}),
+        )
+
+        def popover(iso: str) -> str:
+            match = re.search(
+                rf'<div class="seal-pop" id="seal-map-{iso}" popover>(.*?)</div>', html, re.S
+            )
+            self.assertIsNotNone(match, iso)
+            return match.group(1)
+
+        self.assertIn("04/03/2025", popover("ES"))
+        # US-CA / US-FED map to the US seal, not the global max.
+        self.assertIn("03/02/2024", popover("US"))
+        self.assertNotIn("04/03/2025", popover("US"))
+        self.assertIn("31/12/2026", popover("DE"))
+        # No catalog entries for the UAE -> no borrowed date.
+        ae = popover("AE")
+        self.assertIn("sin dato", ae)
+        self.assertNotIn("<time", ae)
+
+    def test_map_easy_read_renders_short_text_and_traffic_light(self):
+        response = self.client.get("/es/mapa/?lectura-facil=1")
+        self.assertEqual(response.status_code, 200)
+        html = response.text
+        self.assertIn("Semáforo", html)
+        self.assertIn("Conduce solo en zonas concretas (nivel 4)", html)
+        self.assertIn("No hay robotaxi", html)
+        self.assertNotIn("SAE", html)
+        self.assertIn("Lectura fácil", self.client.get("/es/mapa/").text)
+
+        def fila(nombre: str) -> str:
+            match = re.search(
+                rf'<tr><th scope="row">(?:(?!</tr>).)*?{re.escape(nombre)}</th>.*?</tr>',
+                html,
+                re.S,
+            )
+            self.assertIsNotNone(match, nombre)
+            return match.group(0)
+
+        # Traffic light follows the legal status, not commercial robotaxi presence:
+        # Germany is in force without robotaxis (green), Spain is trials only (amber),
+        # the UK has a law but no authorisation (red).
+        self.assertIn("semaforo-verde", fila("Alemania"))
+        self.assertIn("semaforo-amarillo", fila("España"))
+        self.assertIn("semaforo-rojo", fila("Reino Unido"))
+        # A country with no catalog entries is unknown, not a red "not allowed".
+        emiratos = fila("Emiratos Árabes Unidos")
+        self.assertIn("semaforo-neutro", emiratos)
+        self.assertIn("Sin confirmar", emiratos)
+        self.assertNotIn("semaforo-rojo", emiratos)
+
+    def test_map_search_filters_ssr_table_and_countries(self):
+        html = self.client.get("/es/mapa/?q=estados+unidos").text
+        self.assertIn("Estados Unidos", html)
+        row = re.search(r'<tr><th scope="row">Estados Unidos</th>(.*?)</tr>', html, re.S)
+        self.assertIsNotNone(row)
+        self.assertEqual(len(re.findall(r'<tr><th scope="row">', html)), 1)
+        self.assertNotIn("Alemania", html)
+        self.assertNotIn("España", html)
+        self.assertIn('method="get"', html)
+        self.assertIn('name="q"', html)
+        self.assertIn("¿Es legal en mi país?", self.client.get("/es/mapa/").text)
+        form = re.search(r'<form class="search".*?</form>', html, re.S)
+        self.assertIsNotNone(form)
+        self.assertIn('action="/es/mapa/"', form.group(0))
+
+    def test_home_search_and_link_to_map_end_to_end(self):
+        home = self.client.get("/es/").text
+        self.assertIn('href="/es/mapa/"', home)
+        self.assertIn("¿Es legal en mi país?", home)
+        form = re.search(r'<form class="search".*?</form>', home, re.S)
+        self.assertIsNotNone(form)
+        self.assertIn('action="/es/"', form.group(0))
+        filtered = self.client.get("/es/?q=alemania").text
+        self.assertIn("Alemania", filtered)
+        self.assertIn('id="de-afgbv"', filtered)
+        self.assertNotIn("España", filtered)
+        map_html = self.client.get("/es/mapa/?q=alemania").text
+        self.assertIn("Alemania", map_html)
+        self.assertNotIn("Estados Unidos", map_html)
+
     def test_home_links_to_map_calendar_and_comparator_in_both_languages(self):
         for path, links in (
             ("/es/", ("/es/mapa/", "/es/2027/", "/es/comparador/")),
