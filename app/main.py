@@ -15,7 +15,7 @@ from app import collector, share, status, storage, web
 from app.provenance import Provenance, SourcedRecord
 
 DB_PATH = os.environ.get("AUTODRIVE_DB", "data/autodrive.db")
-REPORT_KIND = "nhtsa_sgo_report"
+REPORT_KIND = storage.REPORT_KIND
 
 app = FastAPI(title="AutoDrive Atlas API")
 
