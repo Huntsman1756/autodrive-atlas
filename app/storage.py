@@ -86,7 +86,7 @@ def save_report(conn: sqlite3.Connection, record: SourcedRecord | dict[str, Any]
     if row is not None:
         conn.execute(
             "UPDATE records SET payload = ?, source_url = ?, authority = ?, verified_at = ?, license = ?,"
-            " evidence_hash = ?, report_version = ?, same_incident_id = ? WHERE id = ?",
+            " evidence_hash = ?, report_version = ?, same_incident_id = ? WHERE id = ? AND kind = ?",
             (
                 payload,
                 prov.source_url,
@@ -97,6 +97,7 @@ def save_report(conn: sqlite3.Connection, record: SourcedRecord | dict[str, Any]
                 report_version,
                 same_incident_id,
                 row["id"],
+                validated.kind,
             ),
         )
         conn.commit()
@@ -174,5 +175,7 @@ def count_reports_without_incident_id(conn: sqlite3.Connection) -> int:
 
 def last_verified_at(conn: sqlite3.Connection, url: str) -> str | None:
     """Most recent verified_at provenance stored for records fetched from url."""
-    row = conn.execute("SELECT MAX(verified_at) FROM records WHERE source_url = ?", (url,)).fetchone()
+    row = conn.execute(
+        "SELECT MAX(verified_at) FROM records WHERE kind = ? AND source_url = ?", (REPORT_KIND, url)
+    ).fetchone()
     return row[0]
