@@ -46,6 +46,8 @@ PAGES = (
     {"key": "map", "es": "/es/mapa/", "en": "/en/map/"},
     {"key": "accidents", "es": "/es/accidentes/", "en": "/en/accidents/"},
     {"key": "liability", "es": "/es/responsabilidad/", "en": "/en/liability/"},
+    {"key": "comparison", "es": "/es/comparativa/", "en": "/en/comparison/"},
+    {"key": "levels", "es": "/es/niveles/", "en": "/en/levels/"},
 )
 SITE_URLS = tuple(page[lang] for page in PAGES for lang in ("es", "en"))
 MONTHS_ES = (
@@ -166,6 +168,35 @@ TEXT = {
         "calendar_event": "Hito",
         "calendar_region": "Región",
         "calendar_estado": "Estado",
+        "levels_title": "Niveles SAE de conducción autónoma (0 a 5)",
+        "levels_lead": "La escala SAE indica cuánto conduce el coche y cuánto tiene que hacer la persona. De 0 a 5, cada nivel añade autonomía.",
+        "levels_level": "Nivel",
+        "levels_example": "Ejemplo",
+        "levels_law": "Qué exige la ley",
+        "levels": (
+            ("0", "Sin automatización", "El conductor hace todo: acelerar, frenar y girar.", "Un coche sin ningún asistente.", "La ley no regula ningún sistema automatizado."),
+            ("1", "Asistencia simple", "El coche ayuda en una tarea: avisar de salida de carril o mantener la velocidad.", "Control de crucero adaptativo o aviso de cambio de carril.", "El conductor vigila siempre y responde de todo."),
+            ("2", "Asistencia parcial", "El coche acelera, frena y gira solo en algunos casos, pero el conductor debe vigilar y retomar el control.", "Ayuda a la conducción en un atasco de autopista.", "Regulado (UNECE R79, R157 y R171): el conductor responde."),
+            ("3", "Conducción condicional", "El coche conduce solo en una zona o condición concreta y avisa cuando hay que volver a conducir.", "Tráfico lento en autopista con sistema de nivel 3 aprobado.", "Solo con homologación (UNECE R157 y Reg. UE 2022/1426): responde el fabricante mientras conduce el sistema."),
+            ("4", "Conducción alta", "El coche conduce solo en zonas o servicios definidos, sin conductor a bordo.", "Robotaxi en una zona autorizada de California o China.", "Requiere permiso o autorización nacional: responde el operador."),
+            ("5", "Conducción total", "El coche conduce en cualquier carretera y condición que una persona.", "Ningún coche a la venta hoy: solo prototipos.", "Ninguna ley lo permite hoy; la responsabilidad no está cerrada."),
+        ),
+        "comparison_title": "Comparativa de conducción autónoma por país",
+        "comparison_lead": "Qué es legal hoy en cada país, nivel SAE, robotaxi comercial, responsable legal y caja negra, con filtros por región y nivel.",
+        "comparison_region": "Región",
+        "comparison_all_regions": "Todas",
+        "comparison_sae": "Nivel SAE",
+        "comparison_all_sae": "Todos",
+        "comparison_filter": "Filtrar",
+        "comparison_country": "País",
+        "comparison_legal": "Qué es legal hoy",
+        "comparison_robotaxi": "Robotaxi comercial",
+        "comparison_liability": "Responsable legal",
+        "comparison_blackbox": "Caja negra (DSSAD)",
+        "comparison_source": "Fuente oficial",
+        "comparison_caption": "Comparativa de regulación de conducción autónoma por país",
+        "comparison_empty": "Ningún país coincide con esos filtros.",
+        "comparison_regions": {"EU": "Europa", "ASIA": "Asia", "US": "EEUU"},
         "footer": "AutoDrive Atlas — datos abiertos con fuentes oficiales.",
         "entries": "Elementos del catálogo",
         "home_intro": "Depende del país: en unos ya hay normas en vigor, siempre con condiciones, y en otros solo se permite en pruebas. Busca el tuyo en la tabla.",
@@ -247,6 +278,35 @@ TEXT = {
         "calendar_event": "Milestone",
         "calendar_region": "Region",
         "calendar_estado": "Status",
+        "levels_title": "SAE self-driving levels (0 to 5)",
+        "levels_lead": "The SAE scale shows how much the car drives and how much the person must do. From 0 to 5, each level adds autonomy.",
+        "levels_level": "Level",
+        "levels_example": "Example",
+        "levels_law": "What the law requires",
+        "levels": (
+            ("0", "No automation", "The driver does everything: accelerate, brake and steer.", "A car with no driving assistance.", "No automated system is regulated."),
+            ("1", "Driver assistance", "The car helps with one task: warn about lane departure or keep a set speed.", "Adaptive cruise control or lane-departure warning.", "The driver always supervises and is fully liable."),
+            ("2", "Partial driving automation", "The car accelerates, brakes and steers on its own in some cases, but the driver must supervise and take back control.", "Driving assistance in a motorway traffic jam.", "Regulated (UNECE R79, R157 and R171): the driver is liable."),
+            ("3", "Conditional driving automation", "The car drives itself in a specific area or condition and tells the driver to take back control.", "Slow motorway traffic with an approved level 3 system.", "Only with type approval (UNECE R157 and EU Reg. 2022/1426): the manufacturer is liable while the system drives."),
+            ("4", "High driving automation", "The car drives itself in defined areas or services, with no driver on board.", "Robotaxi in an authorised area of California or China.", "Requires a national permit or authorisation: the operator is liable."),
+            ("5", "Full driving automation", "The car drives anywhere and in any conditions a person can.", "No car on sale today: prototypes only.", "No law allows it today; liability is not settled."),
+        ),
+        "comparison_title": "Self-driving comparison by country",
+        "comparison_lead": "What is legal today in each country, SAE level, commercial robotaxi, legal liability and black box, with filters by region and level.",
+        "comparison_region": "Region",
+        "comparison_all_regions": "All",
+        "comparison_sae": "SAE level",
+        "comparison_all_sae": "All",
+        "comparison_filter": "Filter",
+        "comparison_country": "Country",
+        "comparison_legal": "What is legal today",
+        "comparison_robotaxi": "Commercial robotaxi",
+        "comparison_liability": "Responsible party",
+        "comparison_blackbox": "Black box (DSSAD)",
+        "comparison_source": "Official source",
+        "comparison_caption": "Self-driving regulation comparison by country",
+        "comparison_empty": "No country matches those filters.",
+        "comparison_regions": {"EU": "Europe", "ASIA": "Asia", "US": "US"},
         "footer": "AutoDrive Atlas — open data from official sources.",
         "entries": "Catalog entries",
         "home_intro": "It depends on the country: some already have rules in force, always with conditions, and others only allow trials. Find yours in the table.",
@@ -1429,6 +1489,196 @@ def render_liability(catalog: Catalog, lang: str = "es") -> str:
     )
 
 
+SAE_STYLE = """<style>
+.sae-ladder { list-style: none; padding: 0; margin: var(--space-5) 0; max-width: 820px; }
+.sae-step { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+.sae-step:last-child { border-bottom: 0; }
+.sae-level { display: flex; align-items: center; justify-content: center; text-align: center; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sae-step h2 { margin: 0 0 var(--space-1); font-size: var(--fs-base); }
+.sae-step p { margin: 0 0 var(--space-1); color: var(--text-2); }
+.sae-step .sae-example { color: var(--text-3); font-size: var(--fs-sm); }
+.sae-step .sae-law { font-size: var(--fs-sm); }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin: var(--space-4) 0; }
+.filters .filter-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.filters label { font-size: var(--fs-sm); font-weight: 600; color: var(--text-3); }
+.filters select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-base); }
+.filters button { min-height: 40px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-text); font: 500 var(--fs-table) var(--font-sans); cursor: pointer; }
+@media (pointer: coarse) { .filters select, .filters button { min-height: 44px; } }
+@media (max-width: 760px) {
+  .sae-step { grid-template-columns: 1fr; gap: var(--space-2); }
+  .sae-level { justify-content: flex-start; }
+  .filters .filter-field { flex: 1 1 100%; }
+  .filters select, .filters button { width: 100%; }
+}
+</style>"""
+
+
+def render_levels(lang: str = "es") -> str:
+    """Visual SAE levels 0 to 5 guide with short description, example and legal note."""
+    text = TEXT[lang]
+    items = []
+    for number, name, description, example, law in text["levels"]:
+        items.append(
+            f'<li class="sae-step" id="nivel-{number}">'
+            f'<span class="sae-level">{escape(text["levels_level"])} {number}</span>'
+            f'<div><h2>{escape(name)}</h2>'
+            f'<p>{escape(description)}</p>'
+            f'<p class="sae-example"><strong>{escape(text["levels_example"])}:</strong> {escape(example)}</p>'
+            f'<p class="sae-law"><strong>{escape(text["levels_law"])}:</strong> {escape(law)}</p></div>'
+            "</li>"
+        )
+    body = (
+        f'<p class="lead">{escape(text["levels_lead"])}</p>\n'
+        f'<ol class="sae-ladder">{"".join(items)}</ol>'
+    )
+    return render_page(
+        title=text["levels_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("levels"),
+        extra_style=HOME_STYLE + SAE_STYLE,
+    )
+
+
+def _comparison_region(value: str) -> str:
+    normalized = _norm(value)
+    return {
+        "eu": "EU",
+        "europe": "EU",
+        "europa": "EU",
+        "asia": "ASIA",
+        "us": "US",
+        "eeuu": "US",
+        "us-ca": "US",
+    }.get(normalized, "")
+
+
+def _comparison_sae(value: str) -> str:
+    raw = (value or "").strip().upper()
+    if raw.startswith("L"):
+        raw = raw[1:]
+    return raw if raw in {"0", "1", "2", "3", "4", "5"} else ""
+
+
+def _filter_options(values: tuple[tuple[str, str], ...], selected: str) -> str:
+    options = []
+    for value, label in values:
+        attr = " selected" if value == selected else ""
+        options.append(f'<option value="{escape(value)}"{attr}>{escape(label)}</option>')
+    return "".join(options)
+
+
+def render_comparison(
+    catalog: Catalog,
+    lang: str = "es",
+    region: str = "",
+    sae: str = "",
+    paises: tuple[PaisMapa, ...] | None = None,
+) -> str:
+    """Country-by-country comparison filterable by region and SAE level via GET."""
+    text = TEXT[lang]
+    selected_region = _comparison_region(region)
+    selected_sae = _comparison_sae(sae)
+    internal_region = {"EU": "europe", "ASIA": "asia", "US": "us"}.get(selected_region, "")
+    if paises is None:
+        paises = cargar_paises()
+    by_iso = {pais.iso: pais for pais in paises}
+    region_order = {slug: index for index, slug in enumerate(REGIONS)}
+    countries = sorted(
+        COUNTRY_FICHAS.items(),
+        key=lambda item: (region_order.get(item[1]["region"], len(REGIONS)), item[1][f"name_{lang}"]),
+    )
+    rows = []
+    for iso, spec in countries:
+        country_region = spec["region"]
+        if internal_region and country_region != internal_region:
+            continue
+        own = _country_entries(catalog, iso)
+        legal = tuple(
+            entry for entry in own if entry.payload.id not in NOT_A_PERMISSION
+        )
+        levels = sorted(
+            {level for entry in legal for level in entry.payload.sae_levels},
+            key=lambda level: int(level[1:]) if level[1:].isdigit() else 99,
+        )
+        if selected_sae and f"L{selected_sae}" not in levels:
+            continue
+        if not levels:
+            continue
+        name = spec[f"name_{lang}"]
+        answer = _country_answer(legal)
+        highest = levels[-1]
+        liability = _country_liability(highest, lang)
+        map_country = by_iso.get(iso)
+        robotaxi = (
+            ROBOTAXI_LABEL[lang][map_country.robotaxi_comercial]
+            if map_country
+            else text["no_data"]
+        )
+        sources = " · ".join(
+            f'<a href="{escape(entry.provenance.source_url)}">{escape(entry.payload.instrument)}</a>'
+            + ("" if entry.provenance.verificado else f' <em>{escape(text["unconfirmed"])}</em>')
+            for entry in own
+        )
+        rows.append(
+            "<tr>"
+            f'<th scope="row">{escape(name)}</th>'
+            f'<td><span class="cell-label">{escape(text["comparison_region"])}</span>'
+            f'{escape(text["comparison_regions"][selected_region or {"europe": "EU", "asia": "ASIA", "us": "US"}[country_region]])}</td>'
+            f'<td><span class="cell-label">{escape(text["comparison_sae"])}</span>{escape(", ".join(levels))}</td>'
+            f'<td><span class="cell-label">{escape(text["comparison_legal"])}</span>{_chip(answer, text)}</td>'
+            f'<td><span class="cell-label">{escape(text["comparison_robotaxi"])}</span>{escape(robotaxi)}</td>'
+            f'<td><span class="cell-label">{escape(text["comparison_liability"])}</span>{escape(liability)}</td>'
+            f'<td><span class="cell-label">{escape(text["comparison_blackbox"])}</span>{escape(text["no_data"])}</td>'
+            f'<td><span class="cell-label">{escape(text["comparison_source"])}</span>{sources}</td>'
+            "</tr>"
+        )
+    if not rows:
+        rows.append(f'<tr><td colspan="8">{escape(text["comparison_empty"])}</td></tr>')
+    region_values = (("", text["comparison_all_regions"]),) + tuple(
+        (key, text["comparison_regions"][key]) for key in ("EU", "ASIA", "US")
+    )
+    sae_values = (("", text["comparison_all_sae"]),) + tuple(
+        (str(number), f'L{number}') for number in range(6)
+    )
+    form = (
+        f'<form class="filters" method="get" action="{escape(page_paths("comparison")[lang])}">'
+        '<div class="filter-field">'
+        f'<label for="region">{escape(text["comparison_region"])}</label>'
+        f'<select id="region" name="region">{_filter_options(region_values, selected_region)}</select>'
+        '</div><div class="filter-field">'
+        f'<label for="sae">{escape(text["comparison_sae"])}</label>'
+        f'<select id="sae" name="sae">{_filter_options(sae_values, selected_sae)}</select>'
+        '</div>'
+        f'<button type="submit">{escape(text["comparison_filter"])}</button></form>'
+    )
+    table = (
+        '<div class="table-wrap stack"><table>'
+        f'<caption class="sr-only">{escape(text["comparison_caption"])}</caption>'
+        f'<thead><tr><th scope="col">{escape(text["comparison_country"])}</th>'
+        f'<th scope="col">{escape(text["comparison_region"])}</th>'
+        f'<th scope="col">{escape(text["comparison_sae"])}</th>'
+        f'<th scope="col">{escape(text["comparison_legal"])}</th>'
+        f'<th scope="col">{escape(text["comparison_robotaxi"])}</th>'
+        f'<th scope="col">{escape(text["comparison_liability"])}</th>'
+        f'<th scope="col">{escape(text["comparison_blackbox"])}</th>'
+        f'<th scope="col">{escape(text["comparison_source"])}</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
+    )
+    body = (
+        f'<p class="lead">{escape(text["comparison_lead"])}</p>\n'
+        f"{form}\n{table}\n"
+        f'<p class="fresh">{escape(text["entries"])}: <strong>{len(catalog.entries)}</strong></p>'
+    )
+    return render_page(
+        title=text["comparison_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("comparison"),
+        extra_style=HOME_STYLE + SAE_STYLE,
+    )
+
+
 def render_sitemap() -> str:
     urls = "".join(f"  <url><loc>{escape(absolute_url(path))}</loc></url>\n" for path in SITE_URLS)
     return (
@@ -1577,6 +1827,40 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     @router.get(liability_paths["en"], response_class=HTMLResponse)
     def liability_en() -> HTMLResponse:
         return HTMLResponse(render_liability(load_catalog(DEFAULT_CATALOG_PATH), lang="en"))
+
+    comparison_paths = page_paths("comparison")
+
+    @router.get(comparison_paths["es"], response_class=HTMLResponse)
+    def comparativa(
+        region: str = "",
+        sae: str = "",
+    ) -> HTMLResponse:
+        return HTMLResponse(
+            render_comparison(
+                load_catalog(DEFAULT_CATALOG_PATH), lang="es", region=region, sae=sae
+            )
+        )
+
+    @router.get(comparison_paths["en"], response_class=HTMLResponse)
+    def comparison_en(
+        region: str = "",
+        sae: str = "",
+    ) -> HTMLResponse:
+        return HTMLResponse(
+            render_comparison(
+                load_catalog(DEFAULT_CATALOG_PATH), lang="en", region=region, sae=sae
+            )
+        )
+
+    levels_paths = page_paths("levels")
+
+    @router.get(levels_paths["es"], response_class=HTMLResponse)
+    def niveles() -> HTMLResponse:
+        return HTMLResponse(render_levels(lang="es"))
+
+    @router.get(levels_paths["en"], response_class=HTMLResponse)
+    def levels_en() -> HTMLResponse:
+        return HTMLResponse(render_levels(lang="en"))
 
     @router.get(TOPOJSON_PATH)
     def world_atlas() -> Response:

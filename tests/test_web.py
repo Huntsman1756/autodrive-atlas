@@ -186,6 +186,10 @@ class WebSpanishPagesTest(unittest.TestCase):
                 "/en/accidents/",
                 "/es/responsabilidad/",
                 "/en/liability/",
+                "/es/comparativa/",
+                "/en/comparison/",
+                "/es/niveles/",
+                "/en/levels/",
             )
         }
         self.assertEqual(locs, expected)
@@ -676,6 +680,45 @@ class AccidentsAndLiabilityTest(unittest.TestCase):
             self.assertNotIn("autónoma (ADAS)", html)
             self.assertNotIn("autonomous driving (ADAS)", html)
             self.assertIn(main.collector.NHTSA_SGO_URLS[0], html)
+
+    def test_sae_levels_page_shows_all_six_levels_in_both_languages(self):
+        for path, prefix in (("/es/niveles/", "Nivel"), ("/en/levels/", "Level")):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.text
+            self.assertIn('<ol class="sae-ladder">', html)
+            self.assertEqual(html.count('class="sae-step"'), 6, path)
+            for number in range(6):
+                self.assertIn(f"{prefix} {number}", html, path)
+                self.assertIn(f'id="nivel-{number}"', html, path)
+            self.assertIn("Ejemplo:" if prefix == "Nivel" else "Example:", html)
+
+    def test_comparison_filters_by_region_and_sae_with_get_form(self):
+        all_html = self.client.get("/es/comparativa/").text
+        self.assertEqual(all_html.count('<th scope="row">'), 9)
+        for country in ("España", "Alemania", "China", "Estados Unidos"):
+            self.assertIn(f'<th scope="row">{country}</th>', all_html)
+
+        europe = self.client.get("/es/comparativa/?region=EU").text
+        self.assertIn('<option value="EU" selected>', europe)
+        for country in ("España", "Alemania", "Reino Unido", "Francia"):
+            self.assertIn(f'<th scope="row">{country}</th>', europe)
+        for country in ("China", "Japón", "Corea del Sur", "Singapur", "Estados Unidos"):
+            self.assertNotIn(f'<th scope="row">{country}</th>', europe)
+
+        level3 = self.client.get("/es/comparativa/?sae=3").text
+        self.assertIn('<option value="3" selected>', level3)
+        for country in ("España", "Reino Unido", "Francia", "China", "Estados Unidos"):
+            self.assertIn(f'<th scope="row">{country}</th>', level3)
+        for country in ("Alemania", "Japón", "Corea del Sur", "Singapur"):
+            self.assertNotIn(f'<th scope="row">{country}</th>', level3)
+
+        english = self.client.get("/en/comparison/?region=ASIA&sae=4").text
+        self.assertIn('<option value="ASIA" selected>', english)
+        self.assertIn('<option value="4" selected>', english)
+        for country in ("China", "Japan", "South Korea", "Singapore"):
+            self.assertIn(f'<th scope="row">{country}</th>', english)
+        self.assertNotIn('<th scope="row">Spain</th>', english)
 
     def test_liability_page_returns_200_with_catalog_country_block(self):
         catalog = json.loads(DEFAULT_CATALOG_PATH.read_text(encoding="utf-8"))
