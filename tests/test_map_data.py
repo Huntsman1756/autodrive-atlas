@@ -16,6 +16,7 @@ from app.map_data import (
     PaisMapa,
     cargar_paises,
     cargar_topojson,
+    topojson_a_svg,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -99,6 +100,28 @@ class MapDatasetTest(unittest.TestCase):
         tmp.close()
         with self.assertRaises(ValueError):
             cargar_paises(tmp.name)
+
+
+class MapSvgTest(unittest.TestCase):
+    def test_real_topojson_decodes_to_svg_paths_and_country_names(self):
+        topo = json.loads(DEFAULT_WORLD_ATLAS_PATH.read_text(encoding="utf-8"))
+        geometrias = topojson_a_svg(topo)
+        self.assertEqual(len(geometrias), len(topo["objects"]["countries"]["geometries"]))
+        by_id = {geom.id: geom for geom in geometrias if geom.id}
+        for numerico, nombre in (
+            ("156", "China"),
+            ("840", "United States of America"),
+            ("724", "Spain"),
+            ("392", "Japan"),
+        ):
+            geom = by_id[numerico]
+            self.assertEqual(geom.nombre, nombre)
+            self.assertTrue(geom.path.startswith("M"), nombre)
+            self.assertTrue(geom.path.endswith("Z"), nombre)
+            self.assertIn("L", geom.path)
+        self.assertTrue(all(geom.path and geom.nombre for geom in geometrias))
+        with self.assertRaises(ValueError):
+            topojson_a_svg({"hola": "mundo"})
 
 
 class MapEndpointsTest(unittest.TestCase):

@@ -11,7 +11,7 @@ import csv
 import io
 import json
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, NamedTuple
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -24,6 +24,25 @@ DEFAULT_WORLD_ATLAS_PATH = (
 
 NIVELES = frozenset({"L2+", "L3", "L4"})
 REQUIRED_ISOS = frozenset({"CN", "GB", "US", "JP", "DE", "ES", "FR", "AE"})
+# ISO-3166 numeric ids used by the vendored world-atlas TopoJSON geometries.
+ISO_NUMERICO = {
+    "CN": "156",
+    "US": "840",
+    "GB": "826",
+    "JP": "392",
+    "DE": "276",
+    "ES": "724",
+    "FR": "250",
+    "AE": "784",
+}
+SVG_ANCHO = 720
+SVG_ALTO = 360
+
+
+class GeometriaSvg(NamedTuple):
+    id: str
+    nombre: str
+    path: str
 
 ISO_ALPHA2 = frozenset(
     """
@@ -72,9 +91,7 @@ class PaisMapa(BaseModel):
         return value
 
 
-def cargar_topojson(path: Path | str = DEFAULT_WORLD_ATLAS_PATH) -> tuple[dict[str, object], ...]:
-    """Load the local world-atlas TopoJSON and return its country geometries."""
-    topo = json.loads(Path(path).read_text(encoding="utf-8"))
+def _geometrias_topojson(topo: object) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if not isinstance(topo, dict) or topo.get("type") != "Topology":
         raise ValueError("world-atlas file must be a TopoJSON Topology")
     objects = topo.get("objects")
@@ -83,7 +100,63 @@ def cargar_topojson(path: Path | str = DEFAULT_WORLD_ATLAS_PATH) -> tuple[dict[s
     geometrias = objects["countries"].get("geometries")
     if not isinstance(geometrias, list) or not geometrias:
         raise ValueError("world-atlas TopoJSON must carry country geometries")
+    return topo, geometrias
+
+
+def cargar_topojson(path: Path | str = DEFAULT_WORLD_ATLAS_PATH) -> tuple[dict[str, object], ...]:
+    """Load the local world-atlas TopoJSON and return its country geometries."""
+    _, geometrias = _geometrias_topojson(json.loads(Path(path).read_text(encoding="utf-8")))
     return tuple(geometrias)
+
+
+def topojson_a_svg(topo: object) -> tuple[GeometriaSvg, ...]:
+    """Project every world-atlas country geometry into an SVG path (no network, no dependencies)."""
+    topo, geometrias = _geometrias_topojson(topo)
+    transform = topo.get("transform")
+    arcs = topo.get("arcs")
+    if not isinstance(transform, dict) or not isinstance(arcs, list):
+        raise ValueError("world-atlas TopoJSON must carry transform and arcs")
+    scale_x, scale_y = transform["scale"]
+    translate_x, translate_y = transform["translate"]
+    arcos: list[list[tuple[float, float]]] = []
+    for arco in arcs:
+        x = y = 0.0
+        puntos: list[tuple[float, float]] = []
+        for dx, dy in arco:
+            x += dx
+            y += dy
+            lon = x * scale_x + translate_x
+            lat = y * scale_y + translate_y
+            puntos.append(
+                (
+                    round((lon + 180) / 360 * SVG_ANCHO, 1),
+                    round((90 - lat) / 180 * SVG_ALTO, 1),
+                )
+            )
+        arcos.append(puntos)
+
+    def anillo(indices: list[int]) -> str:
+        puntos: list[tuple[float, float]] = []
+        for indice in indices:
+            puntos.extend(reversed(arcos[~indice]) if indice < 0 else arcos[indice])
+        if not puntos:
+            return ""
+        x0, y0 = puntos[0]
+        return f"M{x0:g},{y0:g}" + "".join(f"L{x:g},{y:g}" for x, y in puntos[1:]) + "Z"
+
+    resultado: list[GeometriaSvg] = []
+    for geometria in geometrias:
+        poligonos = geometria["arcs"] if geometria.get("type") == "MultiPolygon" else [geometria["arcs"]]
+        path = "".join(anillo(anillo_idx) for poligono in poligonos for anillo_idx in poligono)
+        propiedades = geometria.get("properties") or {}
+        nombre = str(propiedades.get("name") or geometria.get("id") or "?")
+        resultado.append(GeometriaSvg(id=str(geometria.get("id") or ""), nombre=nombre, path=path))
+    return tuple(resultado)
+
+
+def cargar_mapa_svg(path: Path | str = DEFAULT_WORLD_ATLAS_PATH) -> tuple[GeometriaSvg, ...]:
+    """Decode the local world-atlas TopoJSON file into SVG paths and country names."""
+    return topojson_a_svg(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
 def cargar_paises(path: Path | str = DEFAULT_MAP_PATH) -> tuple[PaisMapa, ...]:

@@ -18,7 +18,12 @@ from app.catalog import DEFAULT_CATALOG_PATH, Catalog, load_catalog
 from app.comparador import DEFAULT_COMPARADOR_PATH, Comparador, cargar_comparador
 from app.map_data import (
     DEFAULT_WORLD_ATLAS_PATH,
+    ISO_NUMERICO,
+    SVG_ALTO,
+    SVG_ANCHO,
+    GeometriaSvg,
     PaisMapa,
+    cargar_mapa_svg,
     cargar_paises,
     paises_como_csv,
     paises_como_dicts,
@@ -56,13 +61,16 @@ TEXT = {
         "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/mapa/">Mapa</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a>',
         "comparador_title": "Coche particular vs. Robotaxi vs. Transporte público",
         "map_title": "Mapa del robotaxi y de la conducción autónoma por país",
-        "map_iso": "ISO",
         "map_country": "País",
-        "map_level": "Nivel",
+        "map_level": "Nivel legal",
         "map_robotaxi": "Robotaxi comercial",
         "map_robotaxi_yes": "Sí",
         "map_robotaxi_no": "No",
-        "map_legend": "Colores por nivel SAE (L2+, L3, L4); los países con robotaxi comercial llevan contorno oscuro.",
+        "map_liability": "Responsable legal",
+        "map_liability_by_level": {"L2+": "Conductor humano", "L3": "Conductor humano (debe retomar el control)", "L4": "Operador autorizado"},
+        "map_source": "Fuente oficial",
+        "map_caption": "Países del mapa: nivel legal, robotaxi comercial, responsable legal y fuente oficial",
+        "map_legend": "Colores por nivel SAE (L2+, L3, L4); los países con robotaxi comercial llevan contorno oscuro. El responsable legal se indica según el nivel SAE.",
         "comparador_source": "Fuente",
         "unconfirmed": "sin confirmar",
         "calendar_title": "Calendario regulatorio 2027",
@@ -105,13 +113,16 @@ TEXT = {
         "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/map/">Map</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a>',
         "comparador_title": "Private car vs. robotaxi vs. public transport",
         "map_title": "Robotaxi and self-driving map by country",
-        "map_iso": "ISO",
         "map_country": "Country",
-        "map_level": "Level",
+        "map_level": "Legal level",
         "map_robotaxi": "Commercial robotaxi",
         "map_robotaxi_yes": "Yes",
         "map_robotaxi_no": "No",
-        "map_legend": "Colours by SAE level (L2+, L3, L4); countries with a commercial robotaxi carry a dark outline.",
+        "map_liability": "Responsible party",
+        "map_liability_by_level": {"L2+": "Human driver", "L3": "Human driver (must take over)", "L4": "Authorised operator"},
+        "map_source": "Official source",
+        "map_caption": "Map countries: legal level, commercial robotaxi, responsible party and official source",
+        "map_legend": "Colours by SAE level (L2+, L3, L4); countries with a commercial robotaxi carry a dark outline. The responsible party is shown by SAE level.",
         "comparador_source": "Source",
         "unconfirmed": "unconfirmed",
         "calendar_title": "2027 regulatory calendar",
@@ -177,6 +188,7 @@ HOME_STYLE = """<style>
   --bad: #b42318; --bad-bg: #fdeceb;
   --neutral: #4b5665; --neutral-bg: #eceff3;
   --focus: var(--accent);
+  --cat-1: #2563eb; --cat-2: #ea580c; --cat-3: #059669;
   --radius-sm: 6px; --gutter: clamp(16px, 3vw, 32px);
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --fs-xs: 12px; --fs-sm: 12.5px; --fs-table: 13px; --fs-base: 15px; --fs-h2: 18px;
@@ -193,6 +205,7 @@ HOME_STYLE = """<style>
     --warn: #e3b448; --warn-bg: rgba(227,180,72,.13);
     --bad: #f47b72; --bad-bg: rgba(244,123,114,.13);
     --neutral: #aab6c3; --neutral-bg: rgba(170,182,195,.12);
+    --cat-1: #60a5fa; --cat-2: #fb923c; --cat-3: #34d399;
   }
 }
 * { box-sizing: border-box; }
@@ -212,6 +225,8 @@ h2 { font-size: var(--fs-h2); line-height: 1.3; margin: var(--space-6) 0 var(--s
 p { margin: 0 0 var(--space-3); }
 .lead { color: var(--text-2); max-width: 68ch; }
 .table-wrap { overflow-x: auto; max-width: 100%; margin: var(--space-4) 0 var(--space-5); }
+.world-map { display: block; width: 100%; height: auto; }
+.map-table { max-width: none; }
 table { width: 100%; max-width: 760px; border-collapse: collapse; font-size: var(--fs-table); }
 th, td { padding: 9px 14px; border: 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 th { background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
@@ -245,65 +260,6 @@ footer { border-top: 1px solid var(--border); color: var(--text-3); font-size: v
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { header, footer, .lang-switch { display: none; } body { color: #000; background: #fff; } }
 </style>"""
-
-
-# Paints the embedded country dataset over the local world-atlas TopoJSON, no external requests.
-MAP_JS = (
-    """<script>
-(function () {
-  // ponytail: numeric ISO map for the eight dataset countries; extend when data/map_countries.json grows.
-  var NUM = {CN: "156", US: "840", GB: "826", JP: "392", DE: "276", ES: "724", FR: "250", AE: "784"};
-  var COLOR = {"L2+": "#0969da", L3: "#9a6700", L4: "#1a7f37"};
-  var W = 720, H = 360, SVG = "http://www.w3.org/2000/svg";
-  var raw = document.getElementById("map-countries");
-  var box = document.getElementById("map-container");
-  if (!raw || !box || !window.fetch) return;
-  var paises = {};
-  JSON.parse(raw.textContent).forEach(function (p) { paises[NUM[p.iso]] = p; });
-  function puntos(topo) {
-    var s = topo.transform.scale, t = topo.transform.translate;
-    return topo.arcs.map(function (arco) {
-      var x = 0, y = 0;
-      return arco.map(function (d) {
-        x += d[0]; y += d[1];
-        return [(x * s[0] + t[0] + 180) / 360 * W, (90 - (y * s[1] + t[1])) / 180 * H];
-      });
-    });
-  }
-  function anillo(indices, arcos) {
-    var pts = [];
-    indices.forEach(function (i) {
-      var arco = i < 0 ? arcos[~i].slice().reverse() : arcos[i];
-      arco.forEach(function (p) { pts.push(p[0].toFixed(1) + "," + p[1].toFixed(1)); });
-    });
-    return "M" + pts.join("L") + "Z";
-  }
-  function path(geom, arcos) {
-    var poligonos = geom.type === "Polygon" ? [geom.arcs] : geom.arcs;
-    return poligonos.map(function (poli) {
-      return poli.map(function (a) { return anillo(a, arcos); }).join("");
-    }).join("");
-  }
-  fetch("__TOPOJSON__").then(function (r) { return r.json(); }).then(function (topo) {
-    var arcos = puntos(topo), svg = document.createElementNS(SVG, "svg");
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.setAttribute("role", "img");
-    topo.objects.countries.geometries.forEach(function (g) {
-      var pais = paises[g.id];
-      var el = document.createElementNS(SVG, "path");
-      el.setAttribute("d", path(g, arcos));
-      el.setAttribute("fill", pais ? (COLOR[pais.nivel] || "#8250df") : "#e5e5e5");
-      el.setAttribute("stroke", pais && pais.robotaxi_comercial ? "#111" : "#fff");
-      el.setAttribute("stroke-width", pais && pais.robotaxi_comercial ? "1.2" : "0.3");
-      if (pais) el.setAttribute("data-iso", pais.iso);
-      svg.appendChild(el);
-    });
-    box.appendChild(svg);
-  });
-})();
-</script>"""
-    .replace("__TOPOJSON__", TOPOJSON_PATH)
-)
 
 
 def page_paths(key: str) -> dict[str, str]:
@@ -584,28 +540,67 @@ def render_comparador(comparador: Comparador, lang: str = "es") -> str:
     )
 
 
-def render_map(paises: tuple[PaisMapa, ...], lang: str = "es") -> str:
+def render_map(
+    paises: tuple[PaisMapa, ...],
+    lang: str = "es",
+    geometrias: tuple[GeometriaSvg, ...] | None = None,
+) -> str:
     text = TEXT[lang]
+    if geometrias is None:
+        geometrias = cargar_mapa_svg()
+    por_numero = {ISO_NUMERICO[pais.iso]: pais for pais in paises if pais.iso in ISO_NUMERICO}
+    color_nivel = {"L2+": "var(--cat-1)", "L3": "var(--cat-2)", "L4": "var(--cat-3)"}
+    paths = []
+    for geometria in geometrias:
+        pais = por_numero.get(geometria.id)
+        nombre = (pais.nombre_es if lang == "es" else pais.nombre_en) if pais else geometria.nombre
+        relleno = color_nivel.get(pais.nivel, "var(--surface-3)") if pais else "var(--surface-3)"
+        contorno = "var(--text)" if pais and pais.robotaxi_comercial else "var(--border)"
+        ancho = "1.2" if pais and pais.robotaxi_comercial else "0.3"
+        data_iso = f' data-iso="{escape(pais.iso)}"' if pais else ""
+        paths.append(
+            f'<path{data_iso} d="{geometria.path}" fill="{relleno}" stroke="{contorno}"'
+            f' stroke-width="{ancho}" aria-label="{escape(nombre)}"><title>{escape(nombre)}</title></path>'
+        )
+    svg = (
+        f'<svg class="world-map" viewBox="0 0 {SVG_ANCHO} {SVG_ALTO}" role="img"'
+        f' aria-label="{escape(text["map_title"])}">'
+        f'<title>{escape(text["map_title"])}</title>{"".join(paths)}</svg>'
+    )
     rows = "".join(
         "<tr>"
-        f'<td><a href="{escape(pais.fuente_oficial)}">{escape(pais.iso)}</a></td>'
-        f"<td>{escape(pais.nombre_es if lang == 'es' else pais.nombre_en)}</td>"
+        f'<th scope="row">{escape(pais.nombre_es if lang == "es" else pais.nombre_en)}</th>'
         f"<td>{escape(pais.nivel)}</td>"
         f"<td>{escape(text['map_robotaxi_yes'] if pais.robotaxi_comercial else text['map_robotaxi_no'])}</td>"
+        f"<td>{escape(text['map_liability_by_level'][pais.nivel])}</td>"
+        f'<td><a href="{escape(pais.fuente_oficial)}">{escape(text["map_source"])}</a></td>'
         "</tr>"
         for pais in paises
     )
+    tabla = (
+        '<div class="table-wrap"><table class="map-table">'
+        f'<caption class="sr-only">{escape(text["map_caption"])}</caption>'
+        f'<thead><tr><th scope="col">{escape(text["map_country"])}</th>'
+        f'<th scope="col">{escape(text["map_level"])}</th>'
+        f'<th scope="col">{escape(text["map_robotaxi"])}</th>'
+        f'<th scope="col">{escape(text["map_liability"])}</th>'
+        f'<th scope="col">{escape(text["map_source"])}</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table></div>"
+    )
     datos = json.dumps(paises_como_dicts(paises), ensure_ascii=False).replace("</", "<\\/")
     body = (
-        '<div id="map-container"></div>\n'
-        f"<p>{text['map_legend']}</p>\n"
-        f"<table>\n<thead><tr><th>{text['map_iso']}</th><th>{text['map_country']}</th>"
-        f"<th>{text['map_level']}</th><th>{text['map_robotaxi']}</th></tr></thead>\n"
-        f"<tbody>{rows}</tbody>\n</table>\n"
-        f'<script type="application/json" id="map-countries">{datos}</script>\n'
-        f"{MAP_JS}"
+        f"{svg}\n"
+        f"<p>{escape(text['map_legend'])}</p>\n"
+        f"{tabla}\n"
+        f'<script type="application/json" id="map-countries">{datos}</script>'
     )
-    return render_page(title=text["map_title"], body=body, lang=lang, paths=page_paths("map"))
+    return render_page(
+        title=text["map_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("map"),
+        extra_style=HOME_STYLE,
+    )
 
 
 def render_sitemap() -> str:
