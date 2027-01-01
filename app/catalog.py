@@ -47,6 +47,7 @@ class CatalogPayload(BaseModel):
     sae_levels: tuple[str, ...]
     status: Literal["in_force", "adopted", "framework", "pilot"]
     summary: str
+    summary_es: str | None = None
     effective_date: str | None = None
 
     @field_validator("id")
