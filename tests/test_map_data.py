@@ -15,6 +15,8 @@ from app.map_data import (
     DEFAULT_MAP_PATH,
     DEFAULT_WORLD_ATLAS_PATH,
     ISO_ALPHA2,
+    SVG_ALTO,
+    SVG_ANCHO,
     PaisMapa,
     cargar_paises,
     cargar_topojson,
@@ -124,6 +126,35 @@ class MapSvgTest(unittest.TestCase):
         self.assertTrue(all(geom.path and geom.nombre for geom in geometrias))
         with self.assertRaises(ValueError):
             topojson_a_svg({"hola": "mundo"})
+
+    def test_antimeridian_rings_are_split_without_rays_across_the_map(self):
+        topo = json.loads(DEFAULT_WORLD_ATLAS_PATH.read_text(encoding="utf-8"))
+        geometrias = topojson_a_svg(topo)
+        by_id = {geom.id: geom for geom in geometrias if geom.id}
+        # Russia, Fiji and Antarctica cross the antimeridian: each ring becomes several subpaths.
+        for numerico in ("643", "242", "010"):
+            self.assertGreater(by_id[numerico].path.count("M"), 2, numerico)
+        for geom in geometrias:
+            for subcamino in geom.path.split("M")[1:]:
+                coords = re.findall(r"(-?[\d.]+),(-?[\d.]+)", subcamino)
+                xs = [float(x) for x, _ in coords]
+                for x1, x2 in zip(xs, xs[1:]):
+                    self.assertLessEqual(abs(x2 - x1), SVG_ANCHO / 2, geom.nombre)
+                # Closing edge: only Antarctica's bottom border may span more than half the map.
+                if abs(xs[-1] - xs[0]) > SVG_ANCHO / 2:
+                    self.assertEqual(geom.nombre, "Antarctica")
+                    self.assertGreater(float(coords[0][1]), SVG_ALTO / 2)
+
+    def test_alaska_stays_whole(self):
+        topo = json.loads(DEFAULT_WORLD_ATLAS_PATH.read_text(encoding="utf-8"))
+        usa = next(geom for geom in topojson_a_svg(topo) if geom.id == "840")
+        subcaminos = usa.path.split("M")[1:]
+        self.assertEqual(len(subcaminos), 10)
+        alaska = [
+            [float(x) for x, _ in re.findall(r"(-?[\d.]+),(-?[\d.]+)", sub)]
+            for sub in subcaminos
+        ]
+        self.assertTrue(any(min(xs) < 30 and max(xs) > 90 for xs in alaska), "Alaska partida")
 
 
 class MapEndpointsTest(unittest.TestCase):
