@@ -6,10 +6,12 @@ import json
 import os
 import re
 import sqlite3
+import unicodedata
 from html import escape
 from typing import Any, Callable
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app import status
@@ -56,6 +58,43 @@ REGIONS = ("europe", "asia", "us")
 NOT_A_PERMISSION = frozenset({"us-federal-nhtsa-sgo-2021-01"})
 ANSWER_PRIORITY = ("in_force", "pilot", "adopted", "framework")
 ANSWER_CHIPS = {"in_force": "ok", "pilot": "warn"}
+EASY_ANSWERS = {
+    "es": {
+        "in_force": "Sí, con condiciones",
+        "pilot": "Solo en pruebas",
+        "adopted": "Aún no aplica",
+        "framework": "Hay ley, pero no se permite",
+        "unconfirmed": "Sin confirmar",
+        "none": "—",
+    },
+    "en": {
+        "in_force": "Yes, with conditions",
+        "pilot": "Trials only",
+        "adopted": "Not applied yet",
+        "framework": "Law exists, not allowed yet",
+        "unconfirmed": "Unconfirmed",
+        "none": "—",
+    },
+}
+EASY_LEVELS = {
+    "es": {"L2+": "Ayuda al conductor (nivel 2)", "L3": "Conduce solo en algunos tramos (nivel 3)", "L4": "Conduce solo en zonas concretas (nivel 4)"},
+    "en": {"L2+": "Driver help (level 2)", "L3": "Drives alone on some roads (level 3)", "L4": "Drives alone in some areas (level 4)"},
+}
+MAPA_ORGANISMS = {
+    "CN": "MIIT (China)",
+    "US": "California DMV",
+    "GB": "UK Parliament / legislation.gov.uk",
+    "JP": "MLIT (Japan)",
+    "DE": "KBA / Bundesministerium (AFGBV)",
+    "ES": "DGT (Spain)",
+    "FR": "Legifrance (France)",
+    "AE": "ITC (United Arab Emirates)",
+}
+HOME_COUNTRY_ALIASES = {
+    "US-CA": ("Estados Unidos", "EEUU", "United States", "USA"),
+    "US-FED": ("Estados Unidos", "EEUU", "United States", "USA"),
+    "UK": ("Reino Unido", "United Kingdom", "UK"),
+}
 
 TEXT = {
     "es": {
@@ -72,6 +111,16 @@ TEXT = {
         "map_caption": "Países del mapa: nivel legal, robotaxi comercial, responsable legal y fuente oficial",
         "map_legend": "Colores por nivel SAE (L2+, L3, L4); los países con robotaxi comercial llevan contorno oscuro. El responsable legal se indica según el nivel SAE.",
         "map_card_hint": "Pulsa un país del mapa o selecciónalo con el teclado (Tab y flechas) para ver su ficha.",
+        "search_label": "¿Es legal en mi país?",
+        "search_placeholder": "Escribe el nombre de un país",
+        "search_button": "Buscar",
+        "no_results": "Ningún país coincide con la búsqueda.",
+        "easy_read": "Lectura fácil",
+        "easy_read_exit": "Salir de lectura fácil",
+        "easy_legend": "Semáforo: verde se puede · amarillo solo en pruebas · rojo no se puede.",
+        "verified_seal": "Fuente verificada",
+        "checked_on": "Comprobado",
+        "no_data": "sin dato",
         "comparador_source": "Fuente",
         "unconfirmed": "sin confirmar",
         "calendar_title": "Calendario regulatorio 2027",
@@ -122,6 +171,16 @@ TEXT = {
         "map_caption": "Map countries: legal level, commercial robotaxi, responsible party and official source",
         "map_legend": "Colours by SAE level (L2+, L3, L4); countries with a commercial robotaxi carry a dark outline. The responsible party is shown by SAE level.",
         "map_card_hint": "Select a country on the map, or focus it with the keyboard (Tab and arrow keys), to see its details.",
+        "search_label": "Is it legal in my country?",
+        "search_placeholder": "Type a country name",
+        "search_button": "Search",
+        "no_results": "No country matches your search.",
+        "easy_read": "Easy Read",
+        "easy_read_exit": "Leave Easy Read",
+        "easy_legend": "Traffic light: green allowed · amber trials only · red not allowed.",
+        "verified_seal": "Verified source",
+        "checked_on": "Checked",
+        "no_data": "no data",
         "comparador_source": "Source",
         "unconfirmed": "unconfirmed",
         "calendar_title": "2027 regulatory calendar",
@@ -170,6 +229,34 @@ header, footer { border-bottom: 1px solid #ccc; margin-bottom: 1rem; padding-bot
 footer { border-top: 1px solid #ccc; border-bottom: 0; margin-top: 1rem; padding-top: .5rem; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; font-size: .95rem; }
+/* Native CSS: @layer, @container, light-dark() and @view-transition. */
+@layer tokens, base, components;
+@layer base {
+  :where(a, button, input, select, summary, [tabindex]):focus-visible { outline: 3px solid light-dark(#1f5fbf, #74abf2); outline-offset: 3px; box-shadow: 0 0 0 5px light-dark(rgba(31,95,191,.25), rgba(116,171,242,.32)); }
+  .seal-pop { background: light-dark(#ffffff, #131a22); color: light-dark(#0f1720, #e7edf3); border: 1px solid light-dark(#c3cbd5, #384656); border-radius: 8px; padding: 12px 14px; max-width: min(90vw, 420px); box-shadow: 0 12px 32px rgba(15,23,32,.18); }
+  .seal-pop strong, .seal-pop span, .seal-pop a { display: block; margin: 2px 0; }
+  .semaforo { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .semaforo-verde { background: #11703f; }
+  .semaforo-amarillo { background: #b7791f; }
+  .semaforo-rojo { background: #b42318; }
+  .semaforo-neutro { background: light-dark(#4b5665, #aab6c3); }
+  .search { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
+  .search label { font-weight: 600; }
+  .search input { min-height: 44px; padding: 0 10px; border: 1px solid var(--border-strong, #c3cbd5); border-radius: 6px; background: light-dark(#ffffff, #19212b); color: inherit; font: inherit; flex: 1 1 220px; }
+  .search button, .seal, .easy-read-toggle { min-height: 44px; min-width: 44px; padding: 0 12px; border: 1px solid var(--border-strong, #c3cbd5); border-radius: 6px; background: light-dark(#ffffff, #19212b); color: inherit; font: 500 13px system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  @container (max-width: 420px) { .search button { width: 100%; } }
+}
+@view-transition { navigation: auto; }
+@media (prefers-contrast: more) {
+  :root { --border: #000; --border-strong: #000; --text: #000; --text-2: #000; --text-3: #000; }
+  a { text-decoration: underline; }
+  :focus-visible { outline: 3px solid #000 !important; box-shadow: 0 0 0 5px #ff0 !important; }
+  .seal, .search input, .search button { border: 2px solid #000; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
 </style>"""
 
 HOME_STYLE = """<style>
@@ -212,7 +299,7 @@ HOME_STYLE = """<style>
 body { font: var(--fs-base)/1.6 var(--font-sans); margin: 0 auto; max-width: 1200px; padding: 24px var(--gutter) 48px; background: var(--bg); color: var(--text); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 5px var(--accent-soft); }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); border-bottom: 1px solid var(--border); padding-bottom: var(--space-3); margin-bottom: var(--space-5); }
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 nav a { padding: 7px 10px; color: var(--text-2); border-radius: var(--radius-sm); font-weight: 500; }
@@ -254,7 +341,7 @@ a.fresh { text-decoration: underline; text-underline-offset: 2px; }
 .fresh strong { color: var(--text-2); }
 .monthly { border-top: 1px solid var(--border); margin-top: var(--space-6); padding-top: var(--space-4); }
 footer { border-top: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); margin-top: var(--space-6); padding: 14px var(--gutter); }
-@media (pointer: coarse) { nav a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; } }
+@media (pointer: coarse) { nav a, button, .seal, .search input, .search button, .easy-read-toggle { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; } }
 @media (max-width: 760px) { body { padding-top: 16px; } th, td { padding: 8px 10px; } .answers .chip { white-space: normal; border-radius: var(--radius-sm); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { header, footer, .lang-switch { display: none; } body { color: #000; background: #fff; } }
@@ -262,8 +349,9 @@ footer { border-top: 1px solid var(--border); color: var(--text-3); font-size: v
 
 MAP_STYLE = """<style>
 .world-map path[data-country] { cursor: pointer; }
-.world-map path[data-country]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
-.map-card { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); }
+.world-map path[data-country]:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.map-card { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); container-type: inline-size; }
+@container (max-width: 420px) { .map-card dl { grid-template-columns: 1fr; } }
 .map-card p { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
 .map-card strong { display: block; font-size: var(--fs-h2); }
 .map-card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; font-size: var(--fs-table); }
@@ -326,6 +414,45 @@ MAP_SCRIPT = """<script>
       }
     });
   });
+  var buscador = document.querySelector('.search input[name="q"]');
+  if (buscador) {
+    var normalizar = function (texto) {
+      return (texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    };
+    var filtrar = function () {
+      var q = normalizar(buscador.value);
+      var filas = document.querySelectorAll(".map-table tbody tr");
+      Array.prototype.forEach.call(filas, function (fila) {
+        fila.hidden = Boolean(q) && normalizar(fila.textContent).indexOf(q) === -1;
+      });
+      Array.prototype.forEach.call(paises, function (path) {
+        path.style.display = !q || normalizar(path.dataset.country).indexOf(q) !== -1 ? "" : "none";
+      });
+    };
+    buscador.addEventListener("input", filtrar);
+  }
+})();
+</script>"""
+
+HOME_SEARCH_SCRIPT = """<script>
+(function () {
+  var buscador = document.querySelector('.search input[name="q"]');
+  if (!buscador) return;
+  var normalizar = function (texto) {
+    return (texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  };
+  var filtrar = function () {
+    var q = normalizar(buscador.value);
+    var filas = document.querySelectorAll(".answers tbody tr:not(.group)");
+    Array.prototype.forEach.call(filas, function (fila) {
+      fila.hidden = Boolean(q) && normalizar(fila.textContent).indexOf(q) === -1;
+    });
+    var items = document.querySelectorAll(".entries li");
+    Array.prototype.forEach.call(items, function (item) {
+      item.hidden = Boolean(q) && normalizar(item.textContent).indexOf(q) === -1;
+    });
+  };
+  buscador.addEventListener("input", filtrar);
 })();
 </script>"""
 
@@ -348,8 +475,54 @@ def hreflang_links(paths: dict[str, str]) -> str:
     )
 
 
+def _norm(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value or "")
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold().strip()
+
+
+def _matches(query: str, *candidates: str) -> bool:
+    if not query:
+        return True
+    return any(query in _norm(candidate) for candidate in candidates if candidate)
+
+
+def _verified_seal(
+    seal_id: str, organism: str, verified_at: str, url: str, text: dict[str, Any]
+) -> str:
+    return (
+        f'<button type="button" class="seal" popovertarget="{escape(seal_id)}">'
+        f"{escape(text['verified_seal'])}</button>"
+        f'<div class="seal-pop" id="{escape(seal_id)}" popover>'
+        f"<strong>{escape(organism)}</strong>"
+        + (
+            f"<span>{escape(text['checked_on'])}: "
+            f'<time datetime="{escape(verified_at)}">{escape(_iso_date(verified_at))}</time></span>'
+            if verified_at
+            else f"<span>{escape(text['checked_on'])}: {escape(text['no_data'])}</span>"
+        )
+        + f'<a href="{escape(url)}">{escape(url)}</a></div>'
+    )
+
+
+def _search_form(action: str, text: dict[str, Any], q: str = "", easy_read: bool = False) -> str:
+    hidden = '<input type="hidden" name="lectura-facil" value="1">' if easy_read else ""
+    return (
+        f'<form class="search" role="search" method="get" action="{escape(action)}">'
+        f'<label for="q">{escape(text["search_label"])}</label>'
+        f'<input id="q" name="q" type="search" value="{escape(q)}" '
+        f'placeholder="{escape(text["search_placeholder"])}" autocomplete="off">'
+        f'{hidden}<button type="submit">{escape(text["search_button"])}</button></form>'
+    )
+
+
 def render_page(
-    *, title: str, body: str, lang: str = "es", paths: dict[str, str] | None = None, extra_style: str = ""
+    *,
+    title: str,
+    body: str,
+    lang: str = "es",
+    paths: dict[str, str] | None = None,
+    extra_style: str = "",
+    easy_read: bool = False,
 ) -> str:
     """Common layout shared by every SSR page in both languages."""
     text = TEXT[lang]
@@ -362,12 +535,18 @@ def render_page(
         f'<a href="{escape(paths["es"])}" hreflang="es" lang="es"{es_current}>ES</a>'
         f'<a href="{escape(paths["en"])}" hreflang="en" lang="en"{en_current}>EN</a></nav>'
     )
+    toggle_href = f"{paths[lang]}?lectura-facil={'0' if easy_read else '1'}"
+    easy_link = (
+        f'<a class="easy-read-toggle" href="{escape(toggle_href)}">'
+        f"{escape(text['easy_read_exit'] if easy_read else text['easy_read'])}</a>"
+    )
     return (
         "<!doctype html>\n"
         f'<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{escape(title)}</title>\n{STYLE}{extra_style}\n{hreflang_links(paths)}</head>\n<body>\n"
-        f"<header><nav aria-label=\"{text['nav_label']}\">{text['nav']}</nav>{lang_switch}</header>\n"
+        f"<header><nav aria-label=\"{text['nav_label']}\">{text['nav']}</nav>"
+        f"<div class=\"header-tools\">{easy_link}{lang_switch}</div></header>\n"
         f"<main>\n<h1>{escape(title)}</h1>\n{body}\n</main>\n"
         f"<footer>{text['footer']}</footer>\n"
         "</body>\n</html>\n"
@@ -382,30 +561,46 @@ def _country_answer(entries: tuple[Any, ...]) -> str:
     return next((status for status in ANSWER_PRIORITY if status in statuses), "unconfirmed")
 
 
-def _chip(answer: str, text: dict[str, Any]) -> str:
+def _chip(answer: str, text: dict[str, Any], easy: bool = False) -> str:
+    labels = EASY_ANSWERS["es"] if text is TEXT["es"] else EASY_ANSWERS["en"]
+    label = labels[answer] if easy else text["home_answers"][answer]
     return (
         f'<span class="chip {ANSWER_CHIPS.get(answer, "neutral")}">'
-        f"{escape(text['home_answers'][answer])}</span>"
+        f"{escape(label)}</span>"
     )
 
 
-def _region_rows(entries: tuple[Any, ...], region: str, text: dict[str, Any]) -> str:
+def _region_rows(
+    entries: tuple[Any, ...], region: str, text: dict[str, Any], query: str = "", easy: bool = False
+) -> str:
     """One row per country; the region keeps a neutral row when it has no country records."""
     rows = []
+    region_label = escape(text["home_regions"][region])
     for code, name in text["home_countries"].items():
+        aliases = HOME_COUNTRY_ALIASES.get(code, ())
+        if query and not _matches(query, name, code, text["home_regions"][region], *aliases):
+            continue
         own = tuple(
             e for e in entries if e.payload.jurisdiction == code and e.payload.id not in NOT_A_PERMISSION
         )
         if not own:
             continue
         levels = ", ".join(sorted({level for e in own for level in e.payload.sae_levels}))
+        extra = ""
+        if query and aliases:
+            extra = f'<span class="sr-only"> {escape(" ".join(aliases))}</span>'
         rows.append(
-            f'<tr><th scope="row">{escape(name)}</th><td>{_chip(_country_answer(own), text)}</td>'
+            f'<tr><th scope="row">{escape(name)}{extra}</th>'
+            f"<td>{_chip(_country_answer(own), text, easy)}</td>"
             f"<td>{escape(levels)}</td></tr>"
         )
-    region_label = escape(text["home_regions"][region])
     if not rows:
-        rows.append(f'<tr><th scope="row">{region_label}</th><td>{_chip("none", text)}</td><td>—</td></tr>')
+        if query:
+            return ""
+        rows.append(
+            f'<tr><th scope="row">{region_label}</th>'
+            f'<td>{_chip("none", text, easy)}</td><td>—</td></tr>'
+        )
     return (
         f'<tbody><tr class="group"><th scope="rowgroup" colspan="3">{region_label}</th></tr>'
         f'{"".join(rows)}</tbody>'
@@ -443,36 +638,82 @@ def _monthly_sentence(monthly: dict[str, Any] | None, lang: str, text: dict[str,
     )
 
 
+def _entry_matches(entry: Any, lang: str, text: dict[str, Any], query: str) -> bool:
+    code = entry.payload.jurisdiction
+    return _matches(
+        query,
+        text["home_countries"].get(code, ""),
+        code,
+        text["home_regions"][entry.payload.region],
+        entry.payload.instrument,
+        entry.payload.summary,
+        entry.payload.summary_es,
+        entry.provenance.authority,
+        *HOME_COUNTRY_ALIASES.get(code, ()),
+    )
+
+
 def render_home(
-    catalog: Catalog, lang: str = "es", monthly: dict[str, Any] | None = None
+    catalog: Catalog,
+    lang: str = "es",
+    monthly: dict[str, Any] | None = None,
+    q: str = "",
+    easy_read: bool = False,
 ) -> str:
     text = TEXT[lang]
+    paths = page_paths("home")
+    query = _norm(q)
     groups = []
     sections = []
     for region in REGIONS:
         entries = tuple(entry for entry in catalog.entries if entry.payload.region == region)
-        groups.append(_region_rows(entries, region, text))
-        items = "".join(
-            f'<li id="{escape(entry.payload.id)}"><strong>{escape(entry.payload.instrument)}</strong>: '
-            f"{escape((lang == 'es' and entry.payload.summary_es) or entry.payload.summary)}"
-            + ("" if entry.provenance.verificado else f" <em>{escape(text['unconfirmed'])}</em>")
-            + f'<a class="fresh" href="{escape(entry.provenance.source_url)}">'
-            + escape(text["home_official_source" if entry.provenance.verificado else "home_source"])
-            + f": <strong>{escape(entry.provenance.authority)}</strong>"
-            f" · {escape(text['home_updated'])} "
-            f'<time datetime="{escape(entry.provenance.verified_at)}">'
-            f"{escape(_iso_date(entry.provenance.verified_at))}</time></a></li>"
-            for entry in entries
-        )
-        if not entries:
-            items = f'<li><span class="fresh">{escape(text["home_region_empty"])}</span></li>'
+        if query:
+            entries = tuple(entry for entry in entries if _entry_matches(entry, lang, text, query))
+        group = _region_rows(entries, region, text, query=query, easy=easy_read)
+        if group:
+            groups.append(group)
+        items = []
+        for entry in entries:
+            summary = (lang == "es" and entry.payload.summary_es) or entry.payload.summary
+            if entry.provenance.verificado:
+                source_html = " " + _verified_seal(
+                    f"seal-home-{entry.payload.id}",
+                    entry.provenance.authority,
+                    entry.provenance.verified_at,
+                    entry.provenance.source_url,
+                    text,
+                )
+            else:
+                source_html = (
+                    f'<a class="fresh" href="{escape(entry.provenance.source_url)}">'
+                    f"{escape(text['home_source'])}: <strong>{escape(entry.provenance.authority)}</strong>"
+                    f" · {escape(text['home_updated'])} "
+                    f'<time datetime="{escape(entry.provenance.verified_at)}">'
+                    f"{escape(_iso_date(entry.provenance.verified_at))}</time></a>"
+                )
+            items.append(
+                f'<li id="{escape(entry.payload.id)}"><strong>{escape(entry.payload.instrument)}</strong>: '
+                f"{escape(summary)}"
+                + ("" if entry.provenance.verificado else f" <em>{escape(text['unconfirmed'])}</em>")
+                + source_html
+                + "</li>"
+            )
+        if not entries and not query:
+            items = [f'<li><span class="fresh">{escape(text["home_region_empty"])}</span></li>']
+        if query and not entries:
+            continue
         sections.append(
             f'<section class="region" aria-labelledby="region-{region}">'
             f'<h2 id="region-{region}">{escape(text["home_regions"][region])}</h2>'
-            f'<ul class="entries">{items}</ul></section>'
+            f'<ul class="entries">{"".join(items)}</ul></section>'
         )
     levels = "".join(
         f"<dt>{level}</dt><dd>{escape(meaning)}</dd>" for level, meaning in text["home_levels"]
+    )
+    empty_row = (
+        f'<tbody><tr><td colspan="3">{escape(text["no_results"])}</td></tr></tbody>'
+        if query and not groups
+        else ""
     )
     table = (
         '<div class="table-wrap"><table class="answers">'
@@ -480,7 +721,7 @@ def render_home(
         f'<thead><tr><th scope="col">{escape(text["home_region"])}</th>'
         f'<th scope="col">{escape(text["home_answer"])}</th>'
         f'<th scope="col">{escape(text["home_level"])}</th></tr></thead>'
-        f'{"".join(groups)}</table></div>'
+        f'{"".join(groups) if groups else empty_row}</table></div>'
         f'<h2>{escape(text["home_levels_title"])}</h2><dl class="levels">{levels}</dl>'
     )
     sentence = _monthly_sentence(monthly, lang, text)
@@ -490,22 +731,32 @@ def render_home(
         f"<p>{escape(sentence)}</p>"
         f'<p><a href="/compartir/">{escape(text["home_monthly_link"])}</a></p></section>'
     )
+    easy_lead = (
+        f'<p class="lead easy-read-lead"><span class="semaforo semaforo-verde"></span>'
+        f"{escape(text['easy_legend'])}</p>\n"
+        if easy_read
+        else ""
+    )
+    search = _search_form(paths[lang], text, q=q, easy_read=easy_read)
     body = (
         f'<p class="lead">{escape(text["home_intro"])}</p>\n'
+        f"{easy_lead}"
+        f"{search}\n"
         f"{table}\n"
         f'<p>{escape(text["entries"])}: <strong>{len(catalog.entries)}</strong> · '
         f'{escape(text["version"])}: {escape(catalog.catalog_version)}</p>\n'
         f'{"".join(sections)}\n'
-        f"{monthly_html}"
+        f"{monthly_html}\n"
+        f"{HOME_SEARCH_SCRIPT}"
     )
     return render_page(
         title=text["home_title"],
         body=body,
         lang=lang,
-        paths=page_paths("home"),
+        paths=paths,
         extra_style=HOME_STYLE,
+        easy_read=easy_read,
     )
-
 
 def render_status(payload: dict[str, Any], lang: str = "es") -> str:
     text = TEXT[lang]
@@ -608,18 +859,42 @@ def render_comparador(comparador: Comparador, lang: str = "es") -> str:
     )
 
 
+def _country_entries(catalog: Catalog, iso: str) -> tuple[Any, ...]:
+    jurisdictions = {"GB": ("UK",), "US": ("US-CA", "US-FED")}.get(iso, (iso,))
+    return tuple(
+        entry for entry in catalog.entries if entry.payload.jurisdiction in jurisdictions
+    )
+
+
 def render_map(
     paises: tuple[PaisMapa, ...],
     lang: str = "es",
     geometrias: tuple[GeometriaSvg, ...] | None = None,
+    q: str = "",
+    easy_read: bool = False,
+    catalog: Catalog | None = None,
 ) -> str:
     text = TEXT[lang]
+    paths_lang = page_paths("map")
+    if catalog is None:
+        catalog = load_catalog(DEFAULT_CATALOG_PATH)
+    query = _norm(q)
     if geometrias is None:
         geometrias = cargar_mapa_svg()
-    por_numero = {ISO_NUMERICO[pais.iso]: pais for pais in paises if pais.iso in ISO_NUMERICO}
+    visibles = (
+        tuple(pais for pais in paises if _matches(query, pais.nombre_es, pais.nombre_en, pais.iso))
+        if query
+        else paises
+    )
+    por_numero = {ISO_NUMERICO[pais.iso]: pais for pais in visibles if pais.iso in ISO_NUMERICO}
+    geometrias_visibles = (
+        tuple(geometria for geometria in geometrias if geometria.id in por_numero)
+        if query
+        else geometrias
+    )
     color_nivel = {"L2+": "var(--cat-1)", "L3": "var(--cat-2)", "L4": "var(--cat-3)"}
     paths = []
-    for geometria in geometrias:
+    for geometria in geometrias_visibles:
         pais = por_numero.get(geometria.id)
         nombre = (pais.nombre_es if lang == "es" else pais.nombre_en) if pais else geometria.nombre
         relleno = color_nivel.get(pais.nivel, "var(--surface-3)") if pais else "var(--surface-3)"
@@ -648,16 +923,54 @@ def render_map(
         f' data-label-fuente="{escape(text["map_source"])}">'
         f"<p>{escape(text['map_card_hint'])}</p></div>"
     )
-    rows = "".join(
-        "<tr>"
-        f'<th scope="row">{escape(pais.nombre_es if lang == "es" else pais.nombre_en)}</th>'
-        f"<td>{escape(pais.nivel)}</td>"
-        f"<td>{escape(ROBOTAXI_LABEL[lang][pais.robotaxi_comercial])}</td>"
-        f"<td>{escape(RESPONSABLE_POR_NIVEL[lang][pais.nivel])}</td>"
-        f'<td><a href="{escape(pais.fuente_oficial)}">{escape(text["map_source"])}</a></td>'
-        "</tr>"
-        for pais in paises
-    )
+    rows = []
+    for pais in visibles:
+        nombre = pais.nombre_es if lang == "es" else pais.nombre_en
+        semaforo = ""
+        entradas = _country_entries(catalog, pais.iso)
+        verified_at = max((entry.provenance.verified_at for entry in entradas), default="")
+        if easy_read:
+            propias = tuple(
+                entry for entry in entradas if entry.payload.id not in NOT_A_PERMISSION
+            )
+            estado = _country_answer(propias)
+            labels = EASY_ANSWERS["es"] if lang == "es" else EASY_ANSWERS["en"]
+            if estado == "none":
+                color, aviso = "neutro", labels["unconfirmed"]
+            else:
+                color = {"in_force": "verde", "pilot": "amarillo"}.get(estado, "rojo")
+                aviso = f"Semáforo {color}"
+            semaforo = (
+                f'<span class="semaforo semaforo-{color}" aria-hidden="true"></span>'
+                f'<span class="sr-only">{escape(aviso)}. </span>'
+            )
+        nivel = EASY_LEVELS[lang][pais.nivel] if easy_read else pais.nivel
+        robotaxi = (
+            ("Sí, hay robotaxi" if lang == "es" else "Yes, robotaxi available")
+            if easy_read and pais.robotaxi_comercial
+            else (
+                ("No hay robotaxi" if lang == "es" else "No robotaxi")
+                if easy_read
+                else ROBOTAXI_LABEL[lang][pais.robotaxi_comercial]
+            )
+        )
+        organismo = MAPA_ORGANISMS.get(
+            pais.iso, urlparse(pais.fuente_oficial).netloc or pais.fuente_oficial
+        )
+        sello = _verified_seal(
+            f"seal-map-{pais.iso}", organismo, verified_at, pais.fuente_oficial, text
+        )
+        rows.append(
+            "<tr>"
+            f'<th scope="row">{semaforo}{escape(nombre)}</th>'
+            f"<td>{escape(nivel)}</td>"
+            f"<td>{escape(robotaxi)}</td>"
+            f"<td>{escape(RESPONSABLE_POR_NIVEL[lang][pais.nivel])}</td>"
+            f'<td><a href="{escape(pais.fuente_oficial)}">{escape(text["map_source"])}</a> {sello}</td>'
+            "</tr>"
+        )
+    if not rows:
+        rows.append(f'<tr><td colspan="5">{escape(text["no_results"])}</td></tr>')
     tabla = (
         '<div class="table-wrap"><table class="map-table">'
         f'<caption class="sr-only">{escape(text["map_caption"])}</caption>'
@@ -666,13 +979,24 @@ def render_map(
         f'<th scope="col">{escape(text["map_robotaxi"])}</th>'
         f'<th scope="col">{escape(text["map_liability"])}</th>'
         f'<th scope="col">{escape(text["map_source"])}</th></tr></thead>'
-        f"<tbody>{rows}</tbody></table></div>"
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
     )
-    datos = json.dumps(paises_como_dicts(paises), ensure_ascii=False).replace("</", "<\\/")
+    leyenda = (
+        '<p class="easy-legend">'
+        '<span class="semaforo semaforo-verde" aria-hidden="true"></span>'
+        '<span class="semaforo semaforo-amarillo" aria-hidden="true"></span>'
+        '<span class="semaforo semaforo-rojo" aria-hidden="true"></span>'
+        f"{escape(text['easy_legend'])}</p>"
+        if easy_read
+        else f"<p>{escape(text['map_legend'])}</p>"
+    )
+    datos = json.dumps(paises_como_dicts(visibles), ensure_ascii=False).replace("</", "<\\/")
+    busqueda = _search_form(paths_lang[lang], text, q=q, easy_read=easy_read)
     body = (
+        f"{busqueda}\n"
         f"{svg}\n"
         f"{card}\n"
-        f"<p>{escape(text['map_legend'])}</p>\n"
+        f"{leyenda}\n"
         f"{tabla}\n"
         f'<script type="application/json" id="map-countries">{datos}</script>\n'
         f"{MAP_SCRIPT}"
@@ -681,10 +1005,10 @@ def render_map(
         title=text["map_title"],
         body=body,
         lang=lang,
-        paths=page_paths("map"),
+        paths=paths_lang,
         extra_style=HOME_STYLE + MAP_STYLE,
+        easy_read=easy_read,
     )
-
 
 def render_sitemap() -> str:
     urls = "".join(f"  <url><loc>{escape(absolute_url(path))}</loc></url>\n" for path in SITE_URLS)
@@ -715,18 +1039,42 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     status_paths = page_paths("status")
 
     @router.get(home_paths["es"], response_class=HTMLResponse)
-    def home(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
+    def home(
+        q: str = "",
+        lectura_facil: bool = Query(False, alias="lectura-facil"),
+        conn: sqlite3.Connection = Depends(conn_dependency),
+    ) -> HTMLResponse:
         from app import share, storage
 
         monthly = share.build_share(storage.list_records(conn), base_url=BASE_URL)
-        return HTMLResponse(render_home(load_catalog(DEFAULT_CATALOG_PATH), lang="es", monthly=monthly))
+        return HTMLResponse(
+            render_home(
+                load_catalog(DEFAULT_CATALOG_PATH),
+                lang="es",
+                monthly=monthly,
+                q=q,
+                easy_read=lectura_facil,
+            )
+        )
 
     @router.get(home_paths["en"], response_class=HTMLResponse)
-    def home_en(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
+    def home_en(
+        q: str = "",
+        lectura_facil: bool = Query(False, alias="lectura-facil"),
+        conn: sqlite3.Connection = Depends(conn_dependency),
+    ) -> HTMLResponse:
         from app import share, storage
 
         monthly = share.monthly_figure(storage.list_records(conn))
-        return HTMLResponse(render_home(load_catalog(DEFAULT_CATALOG_PATH), lang="en", monthly=monthly))
+        return HTMLResponse(
+            render_home(
+                load_catalog(DEFAULT_CATALOG_PATH),
+                lang="en",
+                monthly=monthly,
+                q=q,
+                easy_read=lectura_facil,
+            )
+        )
 
     @router.get(status_paths["es"], response_class=HTMLResponse)
     def estado(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
@@ -759,12 +1107,22 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     map_paths = page_paths("map")
 
     @router.get(map_paths["es"], response_class=HTMLResponse)
-    def mapa() -> HTMLResponse:
-        return HTMLResponse(render_map(cargar_paises(), lang="es"))
+    def mapa(
+        q: str = "",
+        lectura_facil: bool = Query(False, alias="lectura-facil"),
+    ) -> HTMLResponse:
+        return HTMLResponse(
+            render_map(cargar_paises(), lang="es", q=q, easy_read=lectura_facil)
+        )
 
     @router.get(map_paths["en"], response_class=HTMLResponse)
-    def mapa_en() -> HTMLResponse:
-        return HTMLResponse(render_map(cargar_paises(), lang="en"))
+    def mapa_en(
+        q: str = "",
+        lectura_facil: bool = Query(False, alias="lectura-facil"),
+    ) -> HTMLResponse:
+        return HTMLResponse(
+            render_map(cargar_paises(), lang="en", q=q, easy_read=lectura_facil)
+        )
 
     @router.get(TOPOJSON_PATH)
     def world_atlas() -> Response:
