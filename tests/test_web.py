@@ -446,6 +446,55 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertIn("Alemania", map_html)
         self.assertNotIn("Estados Unidos", map_html)
 
+    def test_country_page_renders_name_region_level_liability_and_sources(self):
+        es = self.client.get("/es/europa/espana/")
+        self.assertEqual(es.status_code, 200)
+        self.assertIn('lang="es"', es.text)
+        self.assertIn("<h1>España</h1>", es.text)
+        self.assertIn("<dt>Región</dt><dd>Europa</dd>", es.text)
+        self.assertIn("<dt>Nivel SAE vigente</dt><dd>L4</dd>", es.text)
+        self.assertIn("<dt>Responsable legal</dt><dd>Operador autorizado</dd>", es.text)
+        self.assertIn('href="/es/"', es.text)
+        self.assertIn(f'hreflang="en" href="{web.BASE_URL}/en/europe/spain/"', es.text)
+        entries = [
+            entry
+            for entry in web.load_catalog(DEFAULT_CATALOG_PATH).entries
+            if entry.payload.jurisdiction == "ES"
+        ]
+        for entry in entries:
+            self.assertIn(entry.provenance.source_url, es.text)
+            self.assertIn(entry.payload.instrument, es.text)
+
+        en = self.client.get("/en/europe/spain/")
+        self.assertEqual(en.status_code, 200)
+        self.assertIn("<h1>Spain</h1>", en.text)
+        self.assertIn("<dt>Region</dt><dd>Europe</dd>", en.text)
+        self.assertIn("<dt>SAE level in force</dt><dd>L4</dd>", en.text)
+        self.assertIn("<dt>Responsible party</dt><dd>Authorised operator</dd>", en.text)
+        self.assertIn('href="/en/"', en.text)
+        for entry in entries:
+            self.assertIn(entry.provenance.source_url, en.text)
+
+    def test_country_pages_exist_for_every_catalog_country_and_unknown_is_404(self):
+        for iso, spec in web.COUNTRY_FICHAS.items():
+            for lang in ("es", "en"):
+                response = self.client.get(web.country_paths(iso)[lang])
+                self.assertEqual(response.status_code, 200, f"{iso} {lang}")
+                self.assertIn(spec[f"name_{lang}"], response.text)
+        self.assertEqual(self.client.get("/es/europa/atlantida/").status_code, 404)
+        self.assertEqual(self.client.get("/en/asia/narnia/").status_code, 404)
+
+    def test_home_search_block_and_country_table_share_grid_container(self):
+        for path in ("/es/", "/en/"):
+            html = self.client.get(path).text
+            grid = re.search(r'<div class="countries-grid">(.*?)</div>\n<h2>', html, re.S)
+            self.assertIsNotNone(grid, path)
+            self.assertIn('<form class="search"', grid.group(1))
+            self.assertIn('<table class="answers">', grid.group(1))
+            self.assertIn(
+                ".countries-grid { display: grid; grid-template-columns: minmax(0, 1fr)", html
+            )
+
     def test_home_links_to_map_calendar_and_comparator_in_both_languages(self):
         for path, links in (
             ("/es/", ("/es/mapa/", "/es/2027/", "/es/comparador/")),

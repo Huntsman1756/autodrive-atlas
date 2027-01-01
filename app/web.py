@@ -55,6 +55,22 @@ MONTHS_EN = (
     "July", "August", "September", "October", "November", "December",
 )
 REGIONS = ("europe", "asia", "us")
+REGION_PREFIX = {
+    "es": {"europe": "/es/europa/", "asia": "/es/asia/", "us": "/es/eeuu/"},
+    "en": {"europe": "/en/europe/", "asia": "/en/asia/", "us": "/en/us/"},
+}
+# One country fact sheet per country in data/catalog.json (US covers US-FED and US-CA).
+COUNTRY_FICHAS = {
+    "ES": {"region": "europe", "es": "espana", "en": "spain", "name_es": "España", "name_en": "Spain"},
+    "DE": {"region": "europe", "es": "alemania", "en": "germany", "name_es": "Alemania", "name_en": "Germany"},
+    "GB": {"region": "europe", "es": "reino-unido", "en": "uk", "name_es": "Reino Unido", "name_en": "United Kingdom"},
+    "FR": {"region": "europe", "es": "francia", "en": "france", "name_es": "Francia", "name_en": "France"},
+    "CN": {"region": "asia", "es": "china", "en": "china", "name_es": "China", "name_en": "China"},
+    "JP": {"region": "asia", "es": "japon", "en": "japan", "name_es": "Japón", "name_en": "Japan"},
+    "KR": {"region": "asia", "es": "corea-del-sur", "en": "south-korea", "name_es": "Corea del Sur", "name_en": "South Korea"},
+    "SG": {"region": "asia", "es": "singapur", "en": "singapore", "name_es": "Singapur", "name_en": "Singapore"},
+    "US": {"region": "us", "es": "estados-unidos", "en": "united-states", "name_es": "Estados Unidos", "name_en": "United States"},
+}
 # The NHTSA order only makes companies report crashes: it never allows a car to drive itself.
 NOT_A_PERMISSION = frozenset({"us-federal-nhtsa-sgo-2021-01"})
 ANSWER_PRIORITY = ("in_force", "pilot", "adopted", "framework")
@@ -144,6 +160,10 @@ TEXT = {
         "home_level": "Niveles que cubre",
         "home_official_source": "Fuente oficial verificada",
         "home_source": "Fuente oficial",
+        "country_region": "Región",
+        "country_sae_level": "Nivel SAE vigente",
+        "country_rules": "Normas y fuentes oficiales",
+        "back_to_countries": "Volver al listado de países",
         "nav_label": "Navegación",
         "home_updated": "actualizado",
         "home_region_empty": "Sin registros en el catálogo.",
@@ -204,6 +224,10 @@ TEXT = {
         "home_level": "Levels covered",
         "home_official_source": "Verified official source",
         "home_source": "Official source",
+        "country_region": "Region",
+        "country_sae_level": "SAE level in force",
+        "country_rules": "Rules and official sources",
+        "back_to_countries": "Back to the country list",
         "nav_label": "Navigation",
         "home_updated": "updated",
         "home_region_empty": "No catalog records yet.",
@@ -312,6 +336,13 @@ h2 { font-size: var(--fs-h2); line-height: 1.3; margin: var(--space-6) 0 var(--s
 p { margin: 0 0 var(--space-3); }
 .lead { color: var(--text-2); max-width: 68ch; }
 .table-wrap { overflow-x: auto; max-width: 100%; margin: var(--space-4) 0 var(--space-5); }
+.countries-grid { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 760px; }
+.countries-grid .search { margin: 0 0 var(--space-4); }
+.countries-grid .table-wrap { margin-top: 0; }
+.countries-grid table { max-width: none; }
+.country-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-5); font-size: var(--fs-table); }
+.country-facts dt { color: var(--text-3); font-weight: 600; }
+.country-facts dd { margin: 0; }
 .world-map { display: block; width: 100%; height: auto; }
 .map-table { max-width: none; }
 table { width: 100%; max-width: 760px; border-collapse: collapse; font-size: var(--fs-table); }
@@ -474,6 +505,11 @@ def page_paths(key: str) -> dict[str, str]:
         if page["key"] == key:
             return page
     raise KeyError(key)
+
+
+def country_paths(iso: str) -> dict[str, str]:
+    spec = COUNTRY_FICHAS[iso]
+    return {lang: f"{REGION_PREFIX[lang][spec['region']]}{spec[lang]}/" for lang in ("es", "en")}
 
 
 def absolute_url(path: str) -> str:
@@ -678,6 +714,33 @@ def _entry_matches(entry: Any, lang: str, text: dict[str, Any], query: str) -> b
     )
 
 
+def _entry_item(entry: Any, lang: str, text: dict[str, Any], seal_prefix: str = "seal-home-") -> str:
+    summary = (lang == "es" and entry.payload.summary_es) or entry.payload.summary
+    if entry.provenance.verificado:
+        source_html = " " + _verified_seal(
+            f"{seal_prefix}{entry.payload.id}",
+            entry.provenance.authority,
+            entry.provenance.verified_at,
+            entry.provenance.source_url,
+            text,
+        )
+    else:
+        source_html = (
+            f'<a class="fresh" href="{escape(entry.provenance.source_url)}">'
+            f"{escape(text['home_source'])}: <strong>{escape(entry.provenance.authority)}</strong>"
+            f" · {escape(text['home_updated'])} "
+            f'<time datetime="{escape(entry.provenance.verified_at)}">'
+            f"{escape(_iso_date(entry.provenance.verified_at))}</time></a>"
+        )
+    return (
+        f'<li id="{escape(entry.payload.id)}"><strong>{escape(entry.payload.instrument)}</strong>: '
+        f"{escape(summary)}"
+        + ("" if entry.provenance.verificado else f" <em>{escape(text['unconfirmed'])}</em>")
+        + source_html
+        + "</li>"
+    )
+
+
 def render_home(
     catalog: Catalog,
     lang: str = "es",
@@ -697,32 +760,7 @@ def render_home(
         group = _region_rows(entries, region, text, query=query, easy=easy_read)
         if group:
             groups.append(group)
-        items = []
-        for entry in entries:
-            summary = (lang == "es" and entry.payload.summary_es) or entry.payload.summary
-            if entry.provenance.verificado:
-                source_html = " " + _verified_seal(
-                    f"seal-home-{entry.payload.id}",
-                    entry.provenance.authority,
-                    entry.provenance.verified_at,
-                    entry.provenance.source_url,
-                    text,
-                )
-            else:
-                source_html = (
-                    f'<a class="fresh" href="{escape(entry.provenance.source_url)}">'
-                    f"{escape(text['home_source'])}: <strong>{escape(entry.provenance.authority)}</strong>"
-                    f" · {escape(text['home_updated'])} "
-                    f'<time datetime="{escape(entry.provenance.verified_at)}">'
-                    f"{escape(_iso_date(entry.provenance.verified_at))}</time></a>"
-                )
-            items.append(
-                f'<li id="{escape(entry.payload.id)}"><strong>{escape(entry.payload.instrument)}</strong>: '
-                f"{escape(summary)}"
-                + ("" if entry.provenance.verificado else f" <em>{escape(text['unconfirmed'])}</em>")
-                + source_html
-                + "</li>"
-            )
+        items = [_entry_item(entry, lang, text) for entry in entries]
         if not entries and not query:
             items = [f'<li><span class="fresh">{escape(text["home_region_empty"])}</span></li>']
         if query and not entries:
@@ -747,7 +785,6 @@ def render_home(
         f'<th scope="col">{escape(text["home_answer"])}</th>'
         f'<th scope="col">{escape(text["home_level"])}</th></tr></thead>'
         f'{"".join(groups) if groups else empty_row}</table></div>'
-        f'<h2>{escape(text["home_levels_title"])}</h2><dl class="levels">{levels}</dl>'
     )
     sentence = _monthly_sentence(monthly, lang, text)
     monthly_html = (
@@ -766,8 +803,8 @@ def render_home(
     body = (
         f'<p class="lead">{escape(text["home_intro"])}</p>\n'
         f"{easy_lead}"
-        f"{search}\n"
-        f"{table}\n"
+        f'<div class="countries-grid">{search}\n{table}</div>\n'
+        f'<h2>{escape(text["home_levels_title"])}</h2><dl class="levels">{levels}</dl>\n'
         f'<p>{escape(text["entries"])}: <strong>{len(catalog.entries)}</strong> · '
         f'{escape(text["version"])}: {escape(catalog.catalog_version)}</p>\n'
         f'{"".join(sections)}\n'
@@ -1048,6 +1085,60 @@ def render_map(
         easy_read=easy_read,
     )
 
+def _country_sae_level(entries: tuple[Any, ...]) -> str | None:
+    """Highest SAE level covered by the country's verified rules in force or on trial."""
+    levels = [
+        level
+        for entry in entries
+        if entry.payload.id not in NOT_A_PERMISSION
+        and entry.provenance.verificado
+        and entry.payload.status in ("in_force", "pilot")
+        for level in entry.payload.sae_levels
+    ]
+    return max(levels, key=lambda level: int(level[1:])) if levels else None
+
+
+def _country_liability(level: str | None, lang: str) -> str:
+    key = {"L0": "L2+", "L1": "L2+", "L2": "L2+", "L3": "L3", "L4": "L4"}.get(level or "")
+    return RESPONSABLE_POR_NIVEL[lang][key] if key else TEXT[lang]["no_data"]
+
+
+def render_country(catalog: Catalog, iso: str, lang: str = "es") -> str:
+    spec = COUNTRY_FICHAS[iso]
+    text = TEXT[lang]
+    paths = country_paths(iso)
+    own = _country_entries(catalog, iso)
+    verified = tuple(entry for entry in own if entry.provenance.verificado)
+    level = _country_sae_level(own)
+    answer = _country_answer(tuple(e for e in own if e.payload.id not in NOT_A_PERMISSION))
+    name = spec[f"name_{lang}"]
+    facts = (
+        '<dl class="country-facts">'
+        f'<dt>{escape(text["country_region"])}</dt><dd>{escape(text["home_regions"][spec["region"]])}</dd>'
+        f'<dt>{escape(text["country_sae_level"])}</dt><dd>{escape(level or text["no_data"])}</dd>'
+        f'<dt>{escape(text["map_liability"])}</dt><dd>{escape(_country_liability(level, lang))}</dd>'
+        f'<dt>{escape(text["home_answer"])}</dt><dd>{_chip(answer, text)}</dd>'
+        "</dl>"
+    )
+    items = "".join(_entry_item(entry, lang, text, "seal-country-") for entry in verified or own)
+    if not items:
+        items = f'<li><span class="fresh">{escape(text["home_region_empty"])}</span></li>'
+    body = (
+        f'<p><a href="{escape(page_paths("home")[lang])}">'
+        f'{escape(text["back_to_countries"])}</a></p>\n'
+        f"{facts}\n"
+        f'<h2>{escape(text["country_rules"])}</h2>\n'
+        f'<ul class="entries">{items}</ul>'
+    )
+    return render_page(
+        title=name,
+        body=body,
+        lang=lang,
+        paths=paths,
+        extra_style=HOME_STYLE,
+    )
+
+
 def render_sitemap() -> str:
     urls = "".join(f"  <url><loc>{escape(absolute_url(path))}</loc></url>\n" for path in SITE_URLS)
     return (
@@ -1161,6 +1252,17 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
         return HTMLResponse(
             render_map(cargar_paises(), lang="en", q=q, easy_read=lectura_facil)
         )
+
+    def country_route(iso: str, lang: str) -> Callable[[], HTMLResponse]:
+        def ficha() -> HTMLResponse:
+            return HTMLResponse(render_country(load_catalog(DEFAULT_CATALOG_PATH), iso, lang))
+
+        return ficha
+
+    for iso, spec in COUNTRY_FICHAS.items():
+        for lang in ("es", "en"):
+            path = f"{REGION_PREFIX[lang][spec['region']]}{spec[lang]}/"
+            router.add_api_route(path, country_route(iso, lang), response_class=HTMLResponse)
 
     @router.get(TOPOJSON_PATH)
     def world_atlas() -> Response:
