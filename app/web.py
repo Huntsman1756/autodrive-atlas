@@ -48,6 +48,8 @@ PAGES = (
     {"key": "liability", "es": "/es/responsabilidad/", "en": "/en/liability/"},
     {"key": "comparison", "es": "/es/comparativa/", "en": "/en/comparison/"},
     {"key": "levels", "es": "/es/niveles/", "en": "/en/levels/"},
+    {"key": "faq", "es": "/es/preguntas/", "en": "/en/faq/"},
+    {"key": "glossary", "es": "/es/glosario/", "en": "/en/glossary/"},
 )
 SITE_URLS = tuple(page[lang] for page in PAGES for lang in ("es", "en"))
 MONTHS_ES = (
@@ -116,12 +118,13 @@ HOME_COUNTRY_ALIASES = {
     "US-FED": ("Estados Unidos", "EEUU", "United States", "USA"),
     "UK": ("Reino Unido", "United Kingdom", "UK"),
 }
+HOME_FICHA_ISO = {"UK": "GB", "US-CA": "US"}
 
 TEXT = {
     "es": {
         "home_title": "¿Puede conducir solo un coche hoy en mi país?",
         "status_title": "Estado de las fuentes — AutoDrive Atlas",
-        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/mapa/">Mapa</a> · <a href="/es/accidentes/">Accidentes</a> · <a href="/es/responsabilidad/">Responsabilidad</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a>',
+        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/mapa/">Mapa</a> · <a href="/es/comparativa/">Comparativa</a> · <a href="/es/niveles/">Niveles SAE</a> · <a href="/es/accidentes/">Accidentes</a> · <a href="/es/responsabilidad/">Responsabilidad</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a> · <a href="/es/preguntas/">Preguntas frecuentes</a> · <a href="/es/glosario/">Glosario</a>',
         "comparador_title": "Coche particular vs. Robotaxi vs. Transporte público",
         "map_title": "Mapa del robotaxi y de la conducción autónoma por país",
         "map_country": "País",
@@ -197,6 +200,28 @@ TEXT = {
         "comparison_caption": "Comparativa de regulación de conducción autónoma por país",
         "comparison_empty": "Ningún país coincide con esos filtros.",
         "comparison_regions": {"EU": "Europa", "ASIA": "Asia", "US": "EEUU"},
+        "faq_title": "Preguntas frecuentes",
+        "faq_lead": "Respuestas directas, con enlace a los datos y a la norma oficial de cada afirmación.",
+        "faq": (
+            ("¿Son seguros los coches autónomos?", "No hay una cifra oficial que compare accidentes evitados frente a una persona. La NHTSA publica los incidentes notificados de sistemas de asistencia (ADAS) y de conducción autónoma (ADS), con su fecha y su fuente; puedes ver la evolución mensual en <a href=\"/es/accidentes/\">Accidentes</a>."),
+            ("¿Dónde hay robotaxis en funcionamiento?", "Solo en zonas y servicios autorizados. En el <a href=\"/es/mapa/\">mapa por país</a> figuran con robotaxi comercial China, Estados Unidos (California) y Emiratos Árabes Unidos; en el resto se permiten pruebas o hay normas sin vehículo autorizado."),
+            ("¿Cuándo se podrán comprar coches autónomos?", "Hoy no hay ningún coche de nivel 5 a la venta: solo prototipos. Los niveles 3 y 4 dependen de homologación o permisos y funcionan solo en condiciones o zonas autorizadas. La <a href=\"/es/niveles/\">guía de niveles SAE</a> explica cada nivel y qué exige la ley."),
+            ("¿Quién responde si hay un accidente?", "Depende del nivel SAE y de la norma de cada país: en nivel 2 responde el conductor; en nivel 3, el fabricante mientras conduce el sistema; en nivel 4, el operador autorizado. Está detallado en <a href=\"/es/responsabilidad/\">Responsabilidad</a>."),
+            ("¿Qué es legal hoy en cada país?", "La <a href=\"/es/comparativa/\">comparativa por país</a> reúne qué es legal hoy, el nivel SAE, el robotaxi comercial y el responsable legal, con enlace a la fuente oficial de cada dato."),
+            ("¿Qué significa cada sigla?", "El <a href=\"/es/glosario/\">glosario</a> explica en lenguaje sencillo SAE, ODD, ADS, ALKS, DCAS, MRM y DSSAD."),
+        ),
+        "glossary_title": "Glosario de conducción autónoma",
+        "glossary_lead": "Siglas habituales explicadas para cualquier persona.",
+        "glossary": (
+            ("ADAS", "Sistemas avanzados de ayuda a la conducción: asisten al conductor (por ejemplo, mantener el carril o la velocidad), pero la persona sigue vigilando y conduce."),
+            ("ADS", "Sistema de conducción automatizada: el coche conduce solo en las condiciones para las que está diseñado; corresponde a los niveles 3, 4 y 5 de la escala SAE."),
+            ("ALKS", "Sistema de mantenimiento de carril automatizado: un sistema de nivel 3 homologado (UNECE R157) que conduce en condiciones definidas y avisa para que la persona retome el control."),
+            ("DCAS", "Sistemas de asistencia al control del conductor: sistemas de nivel 2 (UNECE R171) que ayudan a dirigir y mantener el coche en su carril."),
+            ("DSSAD", "Sistema de almacenamiento de datos de conducción automatizada: la «caja negra» que registra qué hacía el sistema y quién estaba al mando."),
+            ("MRM", "Maniobra de riesgo mínimo: lo que hace el sistema para detenerse de forma segura si la persona no retoma el control a tiempo."),
+            ("ODD", "Dominio de diseño operativo: carreteras, clima, velocidad y zonas concretas en las que el sistema está diseñado para funcionar."),
+            ("SAE", "Sociedad de Ingenieros de Automoción (SAE International): define la escala de niveles 0 a 5 que mide cuánto conduce el coche y cuánto hace la persona."),
+        ),
         "footer": "AutoDrive Atlas — datos abiertos con fuentes oficiales.",
         "entries": "Elementos del catálogo",
         "home_intro": "Depende del país: en unos ya hay normas en vigor, siempre con condiciones, y en otros solo se permite en pruebas. Busca el tuyo en la tabla.",
@@ -231,7 +256,7 @@ TEXT = {
     "en": {
         "home_title": "Can a car drive itself in my country today?",
         "status_title": "Source status — AutoDrive Atlas",
-        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/map/">Map</a> · <a href="/en/accidents/">Accidents</a> · <a href="/en/liability/">Liability</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a>',
+        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/map/">Map</a> · <a href="/en/comparison/">Comparison</a> · <a href="/en/levels/">SAE levels</a> · <a href="/en/accidents/">Accidents</a> · <a href="/en/liability/">Liability</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a> · <a href="/en/faq/">Frequently asked questions</a> · <a href="/en/glossary/">Glossary</a>',
         "comparador_title": "Private car vs. robotaxi vs. public transport",
         "map_title": "Robotaxi and self-driving map by country",
         "map_country": "Country",
@@ -307,6 +332,28 @@ TEXT = {
         "comparison_caption": "Self-driving regulation comparison by country",
         "comparison_empty": "No country matches those filters.",
         "comparison_regions": {"EU": "Europe", "ASIA": "Asia", "US": "US"},
+        "faq_title": "Frequently asked questions",
+        "faq_lead": "Direct answers, with links to the data and to the official rule behind each statement.",
+        "faq": (
+            ("Are self-driving cars safer than humans?", "There is no official figure comparing crashes avoided against a human driver. NHTSA publishes reported crashes involving assisted driving (ADAS) and autonomous driving (ADS), with their date and source; see the monthly trend in <a href=\"/en/accidents/\">Accidents</a>."),
+            ("Where do robotaxis operate today?", "Only in authorised areas and services. The <a href=\"/en/map/\">country map</a> marks China, the United States (California) and the United Arab Emirates as having a commercial robotaxi; elsewhere there are trials or rules without an authorised vehicle."),
+            ("When can I buy a self-driving car?", "No level 5 car is on sale today: prototypes only. Levels 3 and 4 require type approval or permits and only work in authorised conditions or areas. The <a href=\"/en/levels/\">SAE levels guide</a> explains each level and what the law requires."),
+            ("Who is liable after a crash?", "It depends on the SAE level and each country's rules: at level 2 the driver is liable; at level 3, the manufacturer while the system drives; at level 4, the authorised operator. See <a href=\"/en/liability/\">Liability</a>."),
+            ("What is legal in each country today?", "The <a href=\"/en/comparison/\">country comparison</a> gathers what is legal today, the SAE level, the commercial robotaxi and the responsible party, with a link to the official source for each fact."),
+            ("What does each acronym mean?", "The <a href=\"/en/glossary/\">glossary</a> explains SAE, ODD, ADS, ALKS, DCAS, MRM and DSSAD in plain language."),
+        ),
+        "glossary_title": "Self-driving glossary",
+        "glossary_lead": "Common acronyms explained in plain language.",
+        "glossary": (
+            ("ADAS", "Advanced driver assistance systems: they help the driver (for example, keeping the lane or speed), but the person still supervises and drives."),
+            ("ADS", "Automated driving system: the car drives itself in the conditions it was designed for; covers levels 3, 4 and 5 on the SAE scale."),
+            ("ALKS", "Automated lane keeping system: an approved level 3 system (UNECE R157) that drives in defined conditions and asks the person to take back control."),
+            ("DCAS", "Driver control assistance systems: level 2 systems (UNECE R171) that help steer and keep the car in its lane."),
+            ("DSSAD", "Data storage system for automated driving: the black box that records what the system was doing and who was in control."),
+            ("MRM", "Minimal risk manoeuvre: what the system does to stop safely if the person does not take back control in time."),
+            ("ODD", "Operational design domain: the roads, weather, speeds and areas where the system is designed to operate."),
+            ("SAE", "Society of Automotive Engineers (SAE International): defines the 0 to 5 scale for how much the car drives and how much the person must do."),
+        ),
         "footer": "AutoDrive Atlas — open data from official sources.",
         "entries": "Catalog entries",
         "home_intro": "It depends on the country: some already have rules in force, always with conditions, and others only allow trials. Find yours in the table.",
@@ -670,6 +717,9 @@ def render_page(
 ) -> str:
     """Common layout shared by every SSR page in both languages."""
     text = TEXT[lang]
+    nav = text["nav"]
+    if easy_read:
+        nav = nav.replace(">Niveles SAE<", ">Niveles<").replace(">SAE levels<", ">Levels<")
     if paths is None:
         paths = page_paths("home")
     es_current = ' aria-current="page"' if lang == "es" else ""
@@ -689,7 +739,7 @@ def render_page(
         f'<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{escape(title)}</title>\n{STYLE}{extra_style}\n{hreflang_links(paths)}</head>\n<body>\n"
-        f"<header><nav aria-label=\"{text['nav_label']}\">{text['nav']}</nav>"
+        f"<header><nav aria-label=\"{text['nav_label']}\">{nav}</nav>"
         f"<div class=\"header-tools\">{easy_link}{lang_switch}</div></header>\n"
         f"<main>\n<h1>{escape(title)}</h1>\n{body}\n</main>\n"
         f"<footer>{text['footer']}</footer>\n"
@@ -733,8 +783,15 @@ def _region_rows(
         extra = ""
         if query and aliases:
             extra = f'<span class="sr-only"> {escape(" ".join(aliases))}</span>'
+        lang = "es" if text is TEXT["es"] else "en"
+        name_html = escape(name)
+        iso = HOME_FICHA_ISO.get(code, code)
+        if iso in COUNTRY_FICHAS:
+            name_html = (
+                f'<a href="{escape(country_paths(iso)[lang])}">{escape(name)}</a>'
+            )
         rows.append(
-            f'<tr><th scope="row">{escape(name)}{extra}</th>'
+            f'<tr><th scope="row">{name_html}{extra}</th>'
             f"<td>{_chip(_country_answer(own), text, easy)}</td>"
             f"<td>{escape(levels)}</td></tr>"
         )
@@ -1449,9 +1506,16 @@ def render_liability(catalog: Catalog, lang: str = "es") -> str:
             + ("" if entry.provenance.verificado else f' <em>{escape(text["unconfirmed"])}</em>')
             for entry in entries
         )
+        place = _jurisdiction_name(code, text, lang)
+        place_html = escape(place)
+        liability_iso = HOME_FICHA_ISO.get(code, code)
+        if liability_iso in COUNTRY_FICHAS:
+            place_html = (
+                f'<a href="{escape(country_paths(liability_iso)[lang])}">{escape(place)}</a>'
+            )
         rows.append(
             "<tr>"
-            f'<th scope="row">{escape(_jurisdiction_name(code, text, lang))}</th>'
+            f'<th scope="row">{place_html}</th>'
             f'<td><span class="cell-label">{escape(text["liability_levels"])}</span>'
             f'{escape(", ".join(levels) or text["no_data"])}</td>'
             f'<td><span class="cell-label">{escape(text["liability_party"])}</span>{escape(liability)}</td>'
@@ -1622,7 +1686,7 @@ def render_comparison(
         )
         rows.append(
             "<tr>"
-            f'<th scope="row">{escape(name)}</th>'
+            f'<th scope="row"><a href="{escape(country_paths(iso)[lang])}">{escape(name)}</a></th>'
             f'<td><span class="cell-label">{escape(text["comparison_region"])}</span>'
             f'{escape(text["comparison_regions"][selected_region or {"europe": "EU", "asia": "ASIA", "us": "US"}[country_region]])}</td>'
             f'<td><span class="cell-label">{escape(text["comparison_sae"])}</span>{escape(", ".join(levels))}</td>'
@@ -1676,6 +1740,56 @@ def render_comparison(
         lang=lang,
         paths=page_paths("comparison"),
         extra_style=HOME_STYLE + SAE_STYLE,
+    )
+
+
+INFO_STYLE = """<style>
+.faq section { padding: var(--space-4) 0; border-bottom: 1px solid var(--border); max-width: 68ch; }
+.faq section:last-child { border-bottom: 0; }
+.faq h2 { margin: 0 0 var(--space-2); font-size: var(--fs-base); }
+.faq p { margin: 0; color: var(--text-2); }
+.glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: var(--space-5) 0; max-width: 68ch; }
+.glossary dt { font-weight: 600; font-family: var(--font-mono); }
+.glossary dd { margin: 0; color: var(--text-2); }
+@media (max-width: 760px) { .glossary { grid-template-columns: 1fr; gap: var(--space-1); } .glossary dd { margin-bottom: var(--space-3); } }
+</style>"""
+
+
+def render_faq(lang: str = "es") -> str:
+    """Frequently asked questions with direct answers and links to the evidence pages."""
+    text = TEXT[lang]
+    items = "".join(
+        f'<section aria-labelledby="faq-{index}"><h2 id="faq-{index}">{escape(question)}</h2>'
+        f"<p>{answer}</p></section>"
+        for index, (question, answer) in enumerate(text["faq"], 1)
+    )
+    body = f'<p class="lead">{escape(text["faq_lead"])}</p>\n<div class="faq">{items}</div>'
+    return render_page(
+        title=text["faq_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("faq"),
+        extra_style=HOME_STYLE + INFO_STYLE,
+    )
+
+
+def render_glossary(lang: str = "es") -> str:
+    """Alphabetically ordered glossary of self-driving acronyms in plain language."""
+    text = TEXT[lang]
+    terms = "".join(
+        f"<dt>{escape(term)}</dt><dd>{escape(definition)}</dd>"
+        for term, definition in sorted(text["glossary"], key=lambda item: item[0].casefold())
+    )
+    body = (
+        f'<p class="lead">{escape(text["glossary_lead"])}</p>\n'
+        f'<dl class="glossary">{terms}</dl>'
+    )
+    return render_page(
+        title=text["glossary_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("glossary"),
+        extra_style=HOME_STYLE + INFO_STYLE,
     )
 
 
@@ -1861,6 +1975,26 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     @router.get(levels_paths["en"], response_class=HTMLResponse)
     def levels_en() -> HTMLResponse:
         return HTMLResponse(render_levels(lang="en"))
+
+    faq_paths = page_paths("faq")
+
+    @router.get(faq_paths["es"], response_class=HTMLResponse)
+    def preguntas() -> HTMLResponse:
+        return HTMLResponse(render_faq(lang="es"))
+
+    @router.get(faq_paths["en"], response_class=HTMLResponse)
+    def faq_en() -> HTMLResponse:
+        return HTMLResponse(render_faq(lang="en"))
+
+    glossary_paths = page_paths("glossary")
+
+    @router.get(glossary_paths["es"], response_class=HTMLResponse)
+    def glosario() -> HTMLResponse:
+        return HTMLResponse(render_glossary(lang="es"))
+
+    @router.get(glossary_paths["en"], response_class=HTMLResponse)
+    def glossary_en() -> HTMLResponse:
+        return HTMLResponse(render_glossary(lang="en"))
 
     @router.get(TOPOJSON_PATH)
     def world_atlas() -> Response:

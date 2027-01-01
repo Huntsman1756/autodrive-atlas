@@ -96,7 +96,12 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertIn('chip neutral">—', row.group(0))
 
     def row(self, html, name):
-        match = re.search(rf'<tr><th scope="row">{name}</th>.*?</tr>', html, re.S)
+        match = re.search(
+            rf'<tr><th scope="row">(?:<a[^>]*>)?{re.escape(name)}(?:</a>)?'
+            rf'(?:<span[^>]*>.*?</span>)?</th>.*?</tr>',
+            html,
+            re.S,
+        )
         self.assertIsNotNone(match, name)
         return match.group(0)
 
@@ -190,6 +195,10 @@ class WebSpanishPagesTest(unittest.TestCase):
                 "/en/comparison/",
                 "/es/niveles/",
                 "/en/levels/",
+                "/es/preguntas/",
+                "/en/faq/",
+                "/es/glosario/",
+                "/en/glossary/",
             )
         }
         self.assertEqual(locs, expected)
@@ -514,6 +523,96 @@ class WebSpanishPagesTest(unittest.TestCase):
                 self.assertIn(f'href="{link}"', response.text)
 
 
+    def test_new_views_linked_from_home_render_expected_blocks_end_to_end(self):
+        home = self.client.get("/es/").text
+        hrefs = set(re.findall(r'href="([^"]+)"', home))
+        catalog = json.loads(DEFAULT_CATALOG_PATH.read_text(encoding="utf-8"))
+        country_entry = next(
+            entry for entry in catalog["entries"]
+            if entry["payload"]["jurisdiction"] == "DE"
+        )
+        country_href = web.country_paths("DE")["es"]
+        new_views = {
+            "levels": "/es/niveles/",
+            "accidents": "/es/accidentes/",
+            "comparison": "/es/comparativa/",
+            "faq": "/es/preguntas/",
+            "glossary": "/es/glosario/",
+            "country": country_href,
+        }
+        for view, href in new_views.items():
+            self.assertIn(href, hrefs, view)
+
+        levels = self.client.get(new_views["levels"])
+        self.assertEqual(levels.status_code, 200)
+        self.assertIn('<ol class="sae-ladder">', levels.text)
+        self.assertEqual(levels.text.count('class="sae-step"'), 6)
+        self.assertIn("Nivel 5", levels.text)
+
+        accidents = self.client.get(new_views["accidents"])
+        self.assertEqual(accidents.status_code, 200)
+        self.assertIn('<svg class="accidents-chart"', accidents.text)
+        self.assertIn("<caption class=\"sr-only\">", accidents.text)
+
+        comparison = self.client.get(new_views["comparison"])
+        self.assertEqual(comparison.status_code, 200)
+        self.assertIn("<table>", comparison.text)
+        self.assertIn(">España</a></th>", comparison.text)
+        self.assertIn("Nivel SAE", comparison.text)
+
+        faq = self.client.get(new_views["faq"])
+        self.assertEqual(faq.status_code, 200)
+        self.assertIn('class="faq"', faq.text)
+        self.assertIn("¿Son seguros los coches autónomos?", faq.text)
+        self.assertIn('href="/es/accidentes/"', faq.text)
+
+        glossary = self.client.get(new_views["glossary"])
+        self.assertEqual(glossary.status_code, 200)
+        self.assertIn('<dl class="glossary">', glossary.text)
+        self.assertLess(glossary.text.index("<dt>ADAS</dt>"), glossary.text.index("<dt>SAE</dt>"))
+        self.assertIn("<dt>ODD</dt>", glossary.text)
+
+        country = self.client.get(new_views["country"])
+        self.assertEqual(country.status_code, 200)
+        self.assertIn("Alemania", country.text)
+        self.assertIn(country_entry["provenance"]["source_url"], country.text)
+        self.assertIn(country_entry["payload"]["instrument"], country.text)
+
+    def test_navigation_links_exist_in_english_with_equivalent_texts(self):
+        en = self.client.get("/en/").text
+        nav = re.search(r'<header><nav[^>]*>(.*?)</nav>', en, re.S)
+        self.assertIsNotNone(nav)
+        expected_nav = {
+            "/en/map/": "Map",
+            "/en/comparison/": "Comparison",
+            "/en/levels/": "SAE levels",
+            "/en/accidents/": "Accidents",
+            "/en/liability/": "Liability",
+            "/en/faq/": "Frequently asked questions",
+            "/en/glossary/": "Glossary",
+        }
+        for href, label in expected_nav.items():
+            self.assertIn(f'<a href="{href}">{label}</a>', nav.group(1), href)
+        self.assertIn('href="/en/europe/spain/"', en)
+        es = self.client.get("/es/").text
+        es_nav = re.search(r'<header><nav[^>]*>(.*?)</nav>', es, re.S)
+        self.assertIsNotNone(es_nav)
+        expected_es_nav = {
+            "/es/mapa/": "Mapa",
+            "/es/comparativa/": "Comparativa",
+            "/es/niveles/": "Niveles SAE",
+            "/es/accidentes/": "Accidentes",
+            "/es/responsabilidad/": "Responsabilidad",
+            "/es/preguntas/": "Preguntas frecuentes",
+            "/es/glosario/": "Glosario",
+        }
+        for href, label in expected_es_nav.items():
+            self.assertIn(f'<a href="{href}">{label}</a>', es_nav.group(1), href)
+        self.assertIn('href="/es/europa/espana/"', es)
+        for path in ("/en/faq/", "/en/glossary/", "/es/preguntas/", "/es/glosario/"):
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+
+
 class HomeLayoutTest(unittest.TestCase):
     def test_home_has_no_horizontal_scroll_at_390(self):
         from playwright.sync_api import sync_playwright
@@ -694,31 +793,34 @@ class AccidentsAndLiabilityTest(unittest.TestCase):
             self.assertIn("Ejemplo:" if prefix == "Nivel" else "Example:", html)
 
     def test_comparison_filters_by_region_and_sae_with_get_form(self):
+        def country_cell(country):
+            return f'>{country}</a></th>'
+
         all_html = self.client.get("/es/comparativa/").text
         self.assertEqual(all_html.count('<th scope="row">'), 9)
         for country in ("España", "Alemania", "China", "Estados Unidos"):
-            self.assertIn(f'<th scope="row">{country}</th>', all_html)
+            self.assertIn(country_cell(country), all_html)
 
         europe = self.client.get("/es/comparativa/?region=EU").text
         self.assertIn('<option value="EU" selected>', europe)
         for country in ("España", "Alemania", "Reino Unido", "Francia"):
-            self.assertIn(f'<th scope="row">{country}</th>', europe)
+            self.assertIn(country_cell(country), europe)
         for country in ("China", "Japón", "Corea del Sur", "Singapur", "Estados Unidos"):
-            self.assertNotIn(f'<th scope="row">{country}</th>', europe)
+            self.assertNotIn(country_cell(country), europe)
 
         level3 = self.client.get("/es/comparativa/?sae=3").text
         self.assertIn('<option value="3" selected>', level3)
         for country in ("España", "Reino Unido", "Francia", "China", "Estados Unidos"):
-            self.assertIn(f'<th scope="row">{country}</th>', level3)
+            self.assertIn(country_cell(country), level3)
         for country in ("Alemania", "Japón", "Corea del Sur", "Singapur"):
-            self.assertNotIn(f'<th scope="row">{country}</th>', level3)
+            self.assertNotIn(country_cell(country), level3)
 
         english = self.client.get("/en/comparison/?region=ASIA&sae=4").text
         self.assertIn('<option value="ASIA" selected>', english)
         self.assertIn('<option value="4" selected>', english)
         for country in ("China", "Japan", "South Korea", "Singapore"):
-            self.assertIn(f'<th scope="row">{country}</th>', english)
-        self.assertNotIn('<th scope="row">Spain</th>', english)
+            self.assertIn(country_cell(country), english)
+        self.assertNotIn(country_cell("Spain"), english)
 
     def test_liability_page_returns_200_with_catalog_country_block(self):
         catalog = json.loads(DEFAULT_CATALOG_PATH.read_text(encoding="utf-8"))
@@ -731,7 +833,9 @@ class AccidentsAndLiabilityTest(unittest.TestCase):
             self.assertEqual(response.status_code, 200, path)
             self.assertIn('<caption class="sr-only">', response.text)
             row = re.search(
-                rf'<tr><th scope="row">{country}</th>.*?</tr>', response.text, re.S
+                rf'<tr><th scope="row">(?:<a[^>]*>)?{re.escape(country)}(?:</a>)?</th>.*?</tr>',
+                response.text,
+                re.S,
             )
             self.assertIsNotNone(row, path)
             self.assertIn(party, row.group(0))
