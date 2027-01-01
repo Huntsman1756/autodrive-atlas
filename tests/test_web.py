@@ -2,6 +2,7 @@ import json
 import re
 import tempfile
 import unittest
+from html import unescape
 import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
@@ -11,7 +12,14 @@ from fastapi.testclient import TestClient
 
 from app import main, share, storage, web
 from app.catalog import DEFAULT_CATALOG_PATH, CatalogEntry
-from app.map_data import DEFAULT_MAP_PATH, DEFAULT_WORLD_ATLAS_PATH, cargar_paises, cargar_topojson
+from app.map_data import (
+    DEFAULT_MAP_PATH,
+    DEFAULT_WORLD_ATLAS_PATH,
+    RESPONSABLE_POR_NIVEL,
+    ROBOTAXI_LABEL,
+    cargar_paises,
+    cargar_topojson,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "catalog_links.json"
@@ -254,6 +262,49 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertNotIn("<script src", html)
             self.assertNotIn("@import", html)
 
+    def test_map_country_paths_carry_the_dataset_as_data_attributes(self):
+        paises = cargar_paises(DEFAULT_MAP_PATH)
+        for path, lang in (("/es/mapa/", "es"), ("/en/map/", "en")):
+            html = self.client.get(path).text
+            for pais in paises:
+                nombre = pais.nombre_es if lang == "es" else pais.nombre_en
+                tag = re.search(rf'<path[^>]*data-country="{re.escape(nombre)}"[^>]*>', html)
+                self.assertIsNotNone(tag, f"{path} {nombre}")
+                attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', tag.group(0)))
+                self.assertEqual(unescape(attrs["data-country"]), nombre)
+                self.assertEqual(attrs["data-nivel"], pais.nivel)
+                self.assertEqual(attrs["data-robotaxis"], ROBOTAXI_LABEL[lang][pais.robotaxi_comercial])
+                self.assertEqual(
+                    unescape(attrs["data-responsable"]), RESPONSABLE_POR_NIVEL[lang][pais.nivel]
+                )
+                self.assertEqual(unescape(attrs["data-fuente"]), pais.fuente_oficial)
+                self.assertEqual(attrs["role"], "button")
+                self.assertEqual(attrs["tabindex"], "0")
+
+    def test_map_template_has_a_single_live_card_and_keyboard_handlers(self):
+        for path in ("/es/mapa/", "/en/map/"):
+            html = self.client.get(path).text
+            self.assertEqual(html.count('role="status"'), 1, path)
+            self.assertIn('aria-live="polite"', html)
+            script = re.search(r"<script>(.*?)</script>", html, re.S)
+            self.assertIsNotNone(script, path)
+            js = script.group(1)
+            self.assertIn('addEventListener("click"', js)
+            self.assertIn('addEventListener("keydown"', js)
+            self.assertIn("ArrowRight", js)
+            self.assertIn("prefers-reduced-motion", js)
+            self.assertNotIn("<script src", html)
+
+    def test_map_without_javascript_keeps_the_accessible_table(self):
+        paises = cargar_paises(DEFAULT_MAP_PATH)
+        for path in ("/es/mapa/", "/en/map/"):
+            html = self.client.get(path).text
+            self.assertIn('class="map-table"', html)
+            self.assertIn("<caption", html)
+            for column in ("data-country", "data-nivel", "data-robotaxis", "data-responsable", "data-fuente"):
+                self.assertIn(column, html)
+            self.assertEqual(len(re.findall(r"<tr><th scope=\"row\">", html)), len(paises), path)
+
     def test_home_links_to_map_calendar_and_comparator_in_both_languages(self):
         for path, links in (
             ("/es/", ("/es/mapa/", "/es/2027/", "/es/comparador/")),
@@ -267,30 +318,69 @@ class WebSpanishPagesTest(unittest.TestCase):
 
 class HomeLayoutTest(unittest.TestCase):
     def test_home_has_no_horizontal_scroll_at_390(self):
-        try:
-            from playwright.sync_api import sync_playwright
-        except ImportError as exc:
-            self.skipTest(f"playwright not installed: {exc}")
+        from playwright.sync_api import sync_playwright
+
         html = web.render_home(
             web.load_catalog(DEFAULT_CATALOG_PATH),
             "es",
             monthly=monthly_fixture(3),
         )
-        pw = None
-        browser = None
+        pw = sync_playwright().start()
         try:
-            pw = sync_playwright().start()
             browser = pw.chromium.launch()
-        except Exception as exc:
-            if pw is not None:
-                pw.stop()
-            self.skipTest(f"browser unavailable: {exc}")
+        except Exception:
+            pw.stop()
+            raise
         try:
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.set_content(html)
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
             inner_width = page.evaluate("window.innerWidth")
             self.assertLessEqual(scroll_width, inner_width)
+        finally:
+            browser.close()
+            pw.stop()
+
+
+class MapCardInteractionTest(unittest.TestCase):
+    def test_country_card_fills_with_mouse_and_keyboard(self):
+        from playwright.sync_api import sync_playwright
+
+        html = web.render_map(cargar_paises(DEFAULT_MAP_PATH), "es")
+        pw = sync_playwright().start()
+        try:
+            browser = pw.chromium.launch()
+        except Exception:
+            pw.stop()
+            raise
+        try:
+            page = browser.new_page()
+            page.set_content(html)
+            # Mouse: activating a country fills the single live card.
+            page.eval_on_selector(
+                'path[data-country="España"]',
+                "el => el.dispatchEvent(new MouseEvent('click', {bubbles: true}))",
+            )
+            card = page.inner_text("#map-card")
+            self.assertIn("España", card)
+            self.assertIn("L2+", card)
+            self.assertIn("Conductor humano", card)
+            self.assertIn("dgt.es", card)
+            # Keyboard: Enter/Space fill the card, arrows move between countries.
+            page.focus('path[data-country="España"]')
+            page.keyboard.press("Enter")
+            self.assertIn("España", page.inner_text("#map-card"))
+            page.keyboard.press("Space")
+            self.assertIn("España", page.inner_text("#map-card"))
+            page.keyboard.press("ArrowRight")
+            activo = page.evaluate("document.activeElement.getAttribute('data-country')")
+            self.assertTrue(activo, "arrow keys must move the focus between countries")
+            self.assertNotEqual(activo, "España")
+            page.keyboard.press("Enter")
+            self.assertIn(activo, page.inner_text("#map-card"))
+            # The card stays a single status region that announces the country.
+            self.assertEqual(page.locator('[role="status"]').count(), 1)
+            self.assertEqual(page.get_attribute("#map-card", "aria-live"), "polite")
         finally:
             browser.close()
             pw.stop()

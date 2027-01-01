@@ -1,8 +1,10 @@
 import csv
 import io
 import json
+import re
 import tempfile
 import unittest
+from html import unescape
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -151,6 +153,32 @@ class MapEndpointsTest(unittest.TestCase):
         self.assertEqual(len(rows), len(paises))
         for row in rows:
             self.assertEqual(set(row), set(CAMPOS))
+
+    def test_every_svg_country_in_the_dataset_has_all_card_attributes(self):
+        """No interactive country can reach the card without its five data-* fields."""
+        paises = cargar_paises(DEFAULT_MAP_PATH)
+        html = self.client.get("/es/mapa/").text
+        campos = (
+            "data-country",
+            "data-nivel",
+            "data-robotaxis",
+            "data-responsable",
+            "data-fuente",
+        )
+        etiquetas = re.findall(r"<path[^>]*>", html)
+        interactivas = [etiqueta for etiqueta in etiquetas if "data-country=" in etiqueta]
+        self.assertEqual(len(interactivas), len(paises))
+        nombres = set()
+        for etiqueta in interactivas:
+            attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', etiqueta))
+            for campo in campos:
+                self.assertIn(campo, attrs, etiqueta[:160])
+                self.assertTrue(unescape(attrs[campo]), f"{campo} empty: {etiqueta[:160]}")
+            self.assertIn(attrs["data-nivel"], ("L2+", "L3", "L4"))
+            self.assertTrue(attrs["data-fuente"].startswith("https://"))
+            nombres.add(unescape(attrs["data-country"]))
+        # Every country of the dataset has its own SVG path, with all attributes on it.
+        self.assertEqual(nombres, {pais.nombre_es for pais in paises})
 
     def test_csv_endpoint_has_header_and_same_rows_and_fields_as_json(self):
         json_rows = self.client.get("/data/paises.json").json()
