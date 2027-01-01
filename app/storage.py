@@ -10,6 +10,8 @@ from typing import Any
 from app.collector import REPORT_ID, REPORT_VERSION, SAME_INCIDENT_ID, version_key
 from app.provenance import SourcedRecord
 
+REPORT_KIND = "nhtsa_sgo_report"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,7 +75,7 @@ def save_report(conn: sqlite3.Connection, record: SourcedRecord | dict[str, Any]
     prov = validated.provenance
     report_id = str(validated.payload[REPORT_ID]).strip()
     report_version = str(validated.payload[REPORT_VERSION]).strip()
-    same_incident_id = str(validated.payload[SAME_INCIDENT_ID]).strip()
+    same_incident_id = str(validated.payload.get(SAME_INCIDENT_ID) or "").strip()
     payload = json.dumps(validated.payload, ensure_ascii=False, sort_keys=True)
     row = conn.execute(
         "SELECT id, report_version FROM records WHERE kind = ? AND report_id = ?",
@@ -159,6 +161,15 @@ def latest_source_checks(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
     for row in rows:
         latest[row["url"]] = {"checked_at": row["checked_at"], "ok": bool(row["ok"]), "error": row["error"]}
     return latest
+
+
+def count_reports_without_incident_id(conn: sqlite3.Connection) -> int:
+    """Stored reports whose Same Incident ID is empty, missing or null."""
+    row = conn.execute(
+        "SELECT COUNT(*) FROM records WHERE kind = ? AND (same_incident_id IS NULL OR TRIM(same_incident_id) = '')",
+        (REPORT_KIND,),
+    ).fetchone()
+    return int(row[0])
 
 
 def last_verified_at(conn: sqlite3.Connection, url: str) -> str | None:

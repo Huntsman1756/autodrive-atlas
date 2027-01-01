@@ -99,6 +99,7 @@ class EstadoEndpointTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         db_path = str(Path(tmp.name) / "api.sqlite")
+        self.db_path = db_path
 
         def override_conn():
             conn = storage.connect(db_path)
@@ -133,6 +134,46 @@ class EstadoEndpointTest(unittest.TestCase):
         self.assertNotIn("<script", body)
         self.assertIn("estado", body)
         self.assertIn("nhtsa", body)
+    def test_estado_json_counts_reports_without_same_incident_id(self):
+        conn = storage.connect(self.db_path)
+        try:
+            for payload in (
+                {"Report ID": "1", "Report Version": "1", "Same Incident ID": "INC-1"},
+                {"Report ID": "2", "Report Version": "1", "Same Incident ID": ""},
+                {"Report ID": "3", "Report Version": "1"},
+            ):
+                storage.save_report(
+                    conn,
+                    {
+                        "kind": main.REPORT_KIND,
+                        "payload": payload,
+                        "provenance": {
+                            "source_url": ADS_URL,
+                            "authority": "NHTSA",
+                            "verified_at": FRESH,
+                            "license": "public-domain",
+                            "evidence_hash": "0" * 64,
+                        },
+                    },
+                )
+            storage.save_report(
+                conn,
+                {
+                    "kind": "other_kind",
+                    "payload": {"Report ID": "99", "Report Version": "1"},
+                    "provenance": {
+                        "source_url": ADS_URL,
+                        "authority": "NHTSA",
+                        "verified_at": FRESH,
+                        "license": "public-domain",
+                        "evidence_hash": "1" * 64,
+                    },
+                },
+            )
+        finally:
+            conn.close()
+        payload = self.client.get("/estado.json").json()
+        self.assertEqual(payload["reports_without_same_incident_id"], 2)
 
 
 if __name__ == "__main__":

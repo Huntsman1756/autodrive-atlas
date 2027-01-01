@@ -47,34 +47,42 @@ def _require(report: dict[str, Any], field: str) -> str:
     return str(value).strip()
 
 
+def _incident_id(report: dict[str, Any]) -> str:
+    """Same Incident ID, or empty string when the field is empty, absent or null."""
+    value = report.get(SAME_INCIDENT_ID)
+    return "" if value is None else str(value).strip()
+
+
 def deduplicate_reports(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Deduplicate by (Report ID, Report Version) and group by Same Incident ID.
 
     Pure function: original report dicts are kept intact (no field merging).
     Higher Report Version replaces lower ones for the same Report ID; identical
     keys are a no-op (first observation wins). ADS and ADAS reports follow the
-    same rules. Output is deterministically sorted and can be fed back in.
+    same rules. A report without Same Incident ID is its own group, identified
+    by its Report ID, without inventing a value for the empty field. Output is
+    deterministically sorted and can be fed back in.
     """
     latest: dict[str, tuple[tuple[int, str], dict[str, Any]]] = {}
     for report in _flatten(reports):
         report_id = _require(report, REPORT_ID)
         version = version_key(_require(report, REPORT_VERSION))
-        _require(report, SAME_INCIDENT_ID)
         if report_id not in latest or version > latest[report_id][0]:
             latest[report_id] = (version, report)
 
-    groups: dict[str, list[dict[str, Any]]] = {}
+    groups: dict[tuple[bool, str], list[dict[str, Any]]] = {}
     for version, report in latest.values():
-        incident_id = _require(report, SAME_INCIDENT_ID)
-        groups.setdefault(incident_id, []).append(report)
+        incident_id = _incident_id(report)
+        key = (True, incident_id) if incident_id else (False, _require(report, REPORT_ID))
+        groups.setdefault(key, []).append(report)
 
     grouped: list[dict[str, Any]] = []
-    for incident_id in sorted(groups):
+    for key in sorted(groups):
         members = sorted(
-            groups[incident_id],
+            groups[key],
             key=lambda r: (_require(r, REPORT_ID), version_key(_require(r, REPORT_VERSION))),
         )
-        grouped.append({"same_incident_id": incident_id, "reports": members})
+        grouped.append({"same_incident_id": key[1] if key[0] else "", "reports": members})
     return grouped
 
 
