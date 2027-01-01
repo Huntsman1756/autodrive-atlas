@@ -654,7 +654,7 @@ def _monthly_sentence(monthly: dict[str, Any] | None, lang: str, text: dict[str,
         noun = "incidente" if count == 1 else "incidentes"
         return (
             f"En {MONTHS_ES[month - 1]} de {year}, la NHTSA registró {count} {noun} "
-            "de conducción autónoma en sus informes SGO."
+            "con conducción automatizada o asistida en sus informes SGO."
         )
     noun = "incident" if count == 1 else "incidents"
     return (
@@ -1084,7 +1084,7 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     ) -> HTMLResponse:
         from app import share, storage
 
-        monthly = share.build_share(storage.list_records(conn), base_url=BASE_URL)
+        monthly = share.build_share(storage.iter_incidents(conn), base_url=BASE_URL)
         return HTMLResponse(
             render_home(
                 load_catalog(DEFAULT_CATALOG_PATH),
@@ -1103,7 +1103,7 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     ) -> HTMLResponse:
         from app import share, storage
 
-        monthly = share.monthly_figure(storage.list_records(conn))
+        monthly = share.monthly_figure(storage.iter_incidents(conn))
         return HTMLResponse(
             render_home(
                 load_catalog(DEFAULT_CATALOG_PATH),

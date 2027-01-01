@@ -4,8 +4,10 @@ import json
 import re
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from pathlib import Path
+from unittest import mock
 
 import httpx
 from fastapi.testclient import TestClient
@@ -99,6 +101,45 @@ class ShareFigureTest(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(self.fixture["esperado"]["mes"], page.text)
         self.assertNotIn(open_month, page.text)
+
+    def test_real_nhtsa_dates_and_half_reported_month(self):
+        # NHTSA writes "OCT-2026"; November is still arriving, so October is the figure.
+        def row(number, incident, submitted):
+            return {
+                "payload": {
+                    "Report ID": str(number),
+                    "Same Incident ID": f"I{number}",
+                    "Incident Date": incident,
+                    "Report Submission Date": submitted,
+                }
+            }
+
+        records = [
+            row(1, "OCT-2026", "OCT-2026"),
+            row(2, "OCT-2026", "NOV-2026"),
+            row(3, "NOV-2026", "NOV-2026"),
+            row(4, "", "NOV-2026"),
+        ]
+        figure = share.monthly_figure(records, today=date(2027, 1, 1))
+        self.assertEqual(figure, {"mes": "2026-10", "cifras": {"incidentes": 2}})
+
+    def test_figure_does_not_load_whole_reports(self):
+        self.store(self.fixture["reports"])
+        with mock.patch.object(storage, "list_records", side_effect=AssertionError("loads everything")):
+            for path in ("/es/", "/en/", "/compartir/", "/compartir.json"):
+                self.assertEqual(self.client.get(path).status_code, 200, path)
+
+    def test_connection_can_move_between_threads(self):
+        with ThreadPoolExecutor(1) as pool:
+            self.assertEqual(pool.submit(storage.count_records, self.conn).result(), 0)
+
+    def test_records_are_served_in_pages(self):
+        self.store(self.fixture["reports"])
+        total = storage.count_records(self.conn)
+        page = self.client.get("/api/v1/records?limit=2&offset=1").json()
+        self.assertEqual((page["total"], len(page["records"])), (total, 2))
+        self.assertEqual(page["records"], storage.list_records(self.conn)[1:3])
+        self.assertEqual(self.client.get("/api/v1/records?limit=501").status_code, 422)
 
     def test_texto_has_at_most_280_characters(self):
         self.assertEqual(share.MAX_TEXT_CHARS, 280)
