@@ -60,4 +60,11 @@ if [ -f scripts/validate-data.py ]; then python3 scripts/validate-data.py; ran=1
 if npm_script validate:data; then npm run --silent validate:data; ran=1; fi
 [ "$ran" = 1 ] || skip "datos: no published-data validator yet"
 
+step despliegue
+if [ -f deploy/compose.production.yml ] && py_has docker && docker compose version >/dev/null 2>&1; then
+  RELEASE=ci docker compose -f deploy/compose.production.yml config -q
+else
+  skip "despliegue: no compose file or no docker here"
+fi
+
 echo "== OK"
