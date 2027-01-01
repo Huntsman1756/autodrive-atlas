@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import unicodedata
+from datetime import date
 from html import escape
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -336,13 +337,24 @@ section.region h2 { margin-top: 0; display: flex; flex-wrap: wrap; align-items: 
 .entries { list-style: none; padding: 0; margin: 0; }
 .entries li { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
 .entries li:last-child { border-bottom: 0; }
+.cell-label { display: none; }
 .fresh { display: block; margin-top: var(--space-1); color: var(--text-3); font-size: var(--fs-sm); }
 a.fresh { text-decoration: underline; text-underline-offset: 2px; }
 .fresh strong { color: var(--text-2); }
 .monthly { border-top: 1px solid var(--border); margin-top: var(--space-6); padding-top: var(--space-4); }
 footer { border-top: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); margin-top: var(--space-6); padding: 14px var(--gutter); }
 @media (pointer: coarse) { nav a, button, .seal, .search input, .search button, .easy-read-toggle { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; } }
-@media (max-width: 760px) { body { padding-top: 16px; } th, td { padding: 8px 10px; } .answers .chip { white-space: normal; border-radius: var(--radius-sm); } }
+@media (max-width: 760px) {
+  body { padding-top: 16px; }
+  th, td { padding: 8px 10px; }
+  .answers .chip { white-space: normal; border-radius: var(--radius-sm); }
+  .stack table, .stack tbody, .stack tr, .stack th, .stack td { display: block; width: auto; max-width: none; }
+  .stack thead { display: none; }
+  .stack tr { border-bottom: 1px solid var(--border); padding: var(--space-3) 0; }
+  .stack th, .stack td { border: 0; padding: 2px 0; text-align: left; white-space: normal; background: transparent; }
+  .stack tbody tr:hover td { background: transparent; }
+  .stack .cell-label { display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { header, footer, .lang-switch { display: none; } body { color: #000; background: #fff; } }
 </style>"""
@@ -614,6 +626,19 @@ def _iso_date(value: str | None) -> str:
     return f"{match.group(3)}/{match.group(2)}/{match.group(1)}" if match else value
 
 
+def _fecha_larga(day: date, lang: str) -> str:
+    if lang == "es":
+        return f"{day.day:02d}/{day.month:02d}/{day.year}"
+    return f"{day.day} {MONTHS_EN[day.month - 1][:3]} {day.year}"
+
+
+def _rango_texto(start: date, end: date, lang: str) -> str:
+    inicio, fin = _fecha_larga(start, lang), _fecha_larga(end, lang)
+    if start == end:
+        return inicio
+    return f"de {inicio} a {fin}" if lang == "es" else f"from {inicio} to {fin}"
+
+
 def _monthly_sentence(monthly: dict[str, Any] | None, lang: str, text: dict[str, Any]) -> str:
     if not monthly:
         return text["monthly_empty"]
@@ -802,32 +827,38 @@ def render_calendar(hitos: tuple[HitoCalendario, ...], lang: str = "es") -> str:
     text = TEXT[lang]
     rows = "".join(
         "<tr>"
-        f"<td>{escape(rango_fechas(hito)[0].isoformat())}"
-        + (
-            f" – {escape(rango_fechas(hito)[1].isoformat())}"
-            if rango_fechas(hito)[0] != rango_fechas(hito)[1]
-            else ""
-        )
-        + "</td>"
-        f"<td><strong>{escape(hito.titulo if lang == 'es' else hito.titulo_en)}</strong>: "
+        f'<td><span class="cell-label">{escape(text["calendar_date"])}</span>'
+        f'{escape(_rango_texto(*rango_fechas(hito), lang))}</td>'
+        f'<td><span class="cell-label">{escape(text["calendar_event"])}</span>'
+        f"<strong>{escape(hito.titulo if lang == 'es' else hito.titulo_en)}</strong>: "
         f"{escape(hito.resumen_es if lang == 'es' else hito.resumen_en)}</td>"
-        f"<td>{escape(hito.region)}</td>"
-        f"<td>{escape(text['calendar_status'][hito.estado])}"
+        f'<td><span class="cell-label">{escape(text["calendar_region"])}</span>'
+        f"{escape(hito.region)}</td>"
+        f'<td><span class="cell-label">{escape(text["calendar_estado"])}</span>'
+        f"{escape(text['calendar_status'][hito.estado])}"
         + ("" if hito.verificado else f" · {escape(text['unconfirmed'])}")
         + "</td>"
-        f'<td><a href="{escape(hito.fuente)}">{escape(text["calendar_source"])}</a></td>'
+        f'<td><span class="cell-label">{escape(text["calendar_source"])}</span>'
+        f'<a href="{escape(hito.fuente)}">{escape(text["calendar_source"])}</a></td>'
         "</tr>"
         for hito in hitos
     )
     jsonld = json.dumps(_calendar_events(hitos, lang), ensure_ascii=False).replace("</", "<\\/")
     body = (
-        f"<table>\n<thead><tr><th>{text['calendar_date']}</th><th>{text['calendar_event']}</th>"
+        '<div class="table-wrap stack"><table>\n'
+        f"<thead><tr><th>{text['calendar_date']}</th><th>{text['calendar_event']}</th>"
         f"<th>{text['calendar_region']}</th><th>{text['calendar_estado']}</th>"
         f"<th>{text['calendar_source']}</th></tr></thead>\n"
-        f"<tbody>{rows}</tbody>\n</table>\n"
+        f"<tbody>{rows}</tbody>\n</table></div>\n"
         f'<script type="application/ld+json">{jsonld}</script>'
     )
-    return render_page(title=text["calendar_title"], body=body, lang=lang, paths=page_paths("calendar"))
+    return render_page(
+        title=text["calendar_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("calendar"),
+        extra_style=HOME_STYLE,
+    )
 
 
 def render_comparador(comparador: Comparador, lang: str = "es") -> str:
@@ -843,19 +874,26 @@ def render_comparador(comparador: Comparador, lang: str = "es") -> str:
         + ("" if fila.verificado else f" · <em>{escape(text['unconfirmed'])}</em>")
         + "</th>"
         + "".join(
-            f"<td>{escape(getattr(fila, columna.id).es if lang == 'es' else getattr(fila, columna.id).en)}</td>"
+            f'<td><span class="cell-label">'
+            f'{escape(columna.es if lang == "es" else columna.en)}</span>'
+            f"{escape(getattr(fila, columna.id).es if lang == 'es' else getattr(fila, columna.id).en)}</td>"
             for columna in comparador.columnas
         )
         + "</tr>"
         for fila in comparador.filas
     )
     body = (
-        "<table>\n"
+        '<div class="table-wrap stack">\n'
+        f"<table>\n"
         f"<thead><tr><td></td>{headers}</tr></thead>\n"
-        f"<tbody>{rows}</tbody>\n</table>"
+        f"<tbody>{rows}</tbody>\n</table></div>"
     )
     return render_page(
-        title=text["comparador_title"], body=body, lang=lang, paths=page_paths("comparador")
+        title=text["comparador_title"],
+        body=body,
+        lang=lang,
+        paths=page_paths("comparador"),
+        extra_style=HOME_STYLE,
     )
 
 

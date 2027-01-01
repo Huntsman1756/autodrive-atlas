@@ -16,6 +16,7 @@ from app.calendar import (
     resolver_rango,
 )
 
+TABLE_RE = re.compile(r"<table>(.*?)</table>", re.DOTALL)
 SCRIPT_RE = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
 
 
@@ -155,6 +156,16 @@ class CalendarRoutesTest(unittest.TestCase):
         for text in ("GB 44721-2026", "Reino Unido", "UNECE", "GTR ADS", "DGT ES-AV", "Japón", "EEUU"):
             response = self.client.get("/es/2027/")
             self.assertIn(text, response.text)
+
+    def test_calendar_dates_use_language_format_and_ranges(self):
+        es = self.client.get("/es/2027/").text
+        self.assertIn("24/06/2026", es)
+        self.assertIn("de 01/07/2027 a 31/12/2027", es)
+        en = self.client.get("/en/2027/").text
+        self.assertIn("24 Jun 2026", en)
+        self.assertIn("from 1 Jul 2027 to 31 Dec 2027", en)
+        es_table = TABLE_RE.search(es).group(1)
+        self.assertNotIn("2026-06-24", es_table)
 
     def test_unverified_milestones_render_as_unconfirmed(self):
         es = self.client.get("/es/2027/").text

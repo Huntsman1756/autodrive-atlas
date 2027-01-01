@@ -11,7 +11,9 @@ from urllib.parse import urlparse
 from fastapi.testclient import TestClient
 
 from app import main, share, storage, web
+from app.calendar import DEFAULT_CALENDAR_PATH, cargar_calendario
 from app.catalog import DEFAULT_CATALOG_PATH, CatalogEntry
+from app.comparador import DEFAULT_COMPARADOR_PATH, cargar_comparador
 from app.map_data import (
     DEFAULT_MAP_PATH,
     DEFAULT_WORLD_ATLAS_PATH,
@@ -476,6 +478,39 @@ class HomeLayoutTest(unittest.TestCase):
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
             inner_width = page.evaluate("window.innerWidth")
             self.assertLessEqual(scroll_width, inner_width)
+        finally:
+            browser.close()
+            pw.stop()
+
+
+class CalendarAndComparadorLayoutTest(unittest.TestCase):
+    def test_four_pages_have_no_horizontal_scroll_at_390(self):
+        from playwright.sync_api import sync_playwright
+
+        hitos = cargar_calendario(DEFAULT_CALENDAR_PATH)
+        comparador = cargar_comparador(DEFAULT_COMPARADOR_PATH)
+        pages = {
+            "es calendar": web.render_calendar(hitos, "es"),
+            "en calendar": web.render_calendar(hitos, "en"),
+            "es comparador": web.render_comparador(comparador, "es"),
+            "en comparador": web.render_comparador(comparador, "en"),
+        }
+        pw = sync_playwright().start()
+        try:
+            browser = pw.chromium.launch()
+        except Exception:
+            pw.stop()
+            raise
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            for name, html in pages.items():
+                page.set_content(html)
+                scroll_width = page.evaluate("document.documentElement.scrollWidth")
+                inner_width = page.evaluate("window.innerWidth")
+                self.assertLessEqual(scroll_width, inner_width, name)
+                # Each cell shows its column name as a block on mobile.
+                self.assertEqual(page.locator(".cell-label").first.is_visible(), True, name)
+                self.assertEqual(page.locator(".cell-label").count() >= 15, True, name)
         finally:
             browser.close()
             pw.stop()
