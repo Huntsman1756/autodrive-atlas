@@ -12,7 +12,13 @@ from app.collector import REPORT_ID, REPORT_VERSION, SAME_INCIDENT_ID, version_k
 from app.provenance import SourcedRecord
 
 REPORT_KIND = "nhtsa_sgo_report"
-INCIDENT_FIELDS = (REPORT_ID, SAME_INCIDENT_ID, "Incident Date", "Report Submission Date")
+INCIDENT_FIELDS = (
+    REPORT_ID,
+    SAME_INCIDENT_ID,
+    "Incident Date",
+    "Report Submission Date",
+    "Automation Level",
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records (
@@ -130,9 +136,13 @@ def iter_incidents(conn: sqlite3.Connection) -> Iterator[dict[str, Any]]:
     """Only the fields the monthly figure needs; whole reports do not fit in memory per visit."""
     paths = [f'$."{name}"' for name in INCIDENT_FIELDS]
     columns = ", ".join("json_extract(payload, ?)" for _ in paths)
-    rows = conn.execute(f"SELECT {columns} FROM records", paths)
+    rows = conn.execute(f"SELECT {columns}, verified_at FROM records", paths)
     for row in rows:
-        yield {"payload": dict(zip(INCIDENT_FIELDS, tuple(row), strict=True))}
+        values = tuple(row)
+        yield {
+            "payload": dict(zip(INCIDENT_FIELDS, values[:-1], strict=True)),
+            "verified_at": values[-1],
+        }
 
 
 def count_records(conn: sqlite3.Connection) -> int:
