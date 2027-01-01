@@ -19,10 +19,13 @@ from app.comparador import DEFAULT_COMPARADOR_PATH, Comparador, cargar_comparado
 from app.map_data import (
     DEFAULT_WORLD_ATLAS_PATH,
     ISO_NUMERICO,
+    RESPONSABLE_POR_NIVEL,
+    ROBOTAXI_LABEL,
     SVG_ALTO,
     SVG_ANCHO,
     GeometriaSvg,
     PaisMapa,
+    atributos_pais,
     cargar_mapa_svg,
     cargar_paises,
     paises_como_csv,
@@ -64,13 +67,11 @@ TEXT = {
         "map_country": "País",
         "map_level": "Nivel legal",
         "map_robotaxi": "Robotaxi comercial",
-        "map_robotaxi_yes": "Sí",
-        "map_robotaxi_no": "No",
         "map_liability": "Responsable legal",
-        "map_liability_by_level": {"L2+": "Conductor humano", "L3": "Conductor humano (debe retomar el control)", "L4": "Operador autorizado"},
         "map_source": "Fuente oficial",
         "map_caption": "Países del mapa: nivel legal, robotaxi comercial, responsable legal y fuente oficial",
         "map_legend": "Colores por nivel SAE (L2+, L3, L4); los países con robotaxi comercial llevan contorno oscuro. El responsable legal se indica según el nivel SAE.",
+        "map_card_hint": "Pulsa un país del mapa o selecciónalo con el teclado (Tab y flechas) para ver su ficha.",
         "comparador_source": "Fuente",
         "unconfirmed": "sin confirmar",
         "calendar_title": "Calendario regulatorio 2027",
@@ -116,13 +117,11 @@ TEXT = {
         "map_country": "Country",
         "map_level": "Legal level",
         "map_robotaxi": "Commercial robotaxi",
-        "map_robotaxi_yes": "Yes",
-        "map_robotaxi_no": "No",
         "map_liability": "Responsible party",
-        "map_liability_by_level": {"L2+": "Human driver", "L3": "Human driver (must take over)", "L4": "Authorised operator"},
         "map_source": "Official source",
         "map_caption": "Map countries: legal level, commercial robotaxi, responsible party and official source",
         "map_legend": "Colours by SAE level (L2+, L3, L4); countries with a commercial robotaxi carry a dark outline. The responsible party is shown by SAE level.",
+        "map_card_hint": "Select a country on the map, or focus it with the keyboard (Tab and arrow keys), to see its details.",
         "comparador_source": "Source",
         "unconfirmed": "unconfirmed",
         "calendar_title": "2027 regulatory calendar",
@@ -260,6 +259,75 @@ footer { border-top: 1px solid var(--border); color: var(--text-3); font-size: v
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { header, footer, .lang-switch { display: none; } body { color: #000; background: #fff; } }
 </style>"""
+
+MAP_STYLE = """<style>
+.world-map path[data-country] { cursor: pointer; }
+.world-map path[data-country]:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.map-card { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); }
+.map-card p { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
+.map-card strong { display: block; font-size: var(--fs-h2); }
+.map-card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; font-size: var(--fs-table); }
+.map-card dt { color: var(--text-3); font-weight: 600; }
+.map-card dd { margin: 0; }
+</style>"""
+
+# Vanilla JS, no dependencies: it only reads the data-* attributes already in the SVG.
+MAP_SCRIPT = """<script>
+(function () {
+  var card = document.getElementById("map-card");
+  if (!card) return;
+  var paises = document.querySelectorAll(".world-map path[data-country]");
+  if (!paises.length) return;
+  var sinMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function etiqueta(campo) { return card.getAttribute("data-label-" + campo) || ""; }
+  function fila(dl, campo, valor) {
+    var dt = document.createElement("dt");
+    dt.textContent = etiqueta(campo);
+    var dd = document.createElement("dd");
+    dd.textContent = valor;
+    dl.appendChild(dt);
+    dl.appendChild(dd);
+  }
+  function mostrar(path) {
+    var datos = path.dataset;
+    var dl = document.createElement("dl");
+    fila(dl, "nivel", datos.nivel);
+    fila(dl, "robotaxis", datos.robotaxis);
+    fila(dl, "responsable", datos.responsable);
+    var dt = document.createElement("dt");
+    dt.textContent = etiqueta("fuente");
+    var dd = document.createElement("dd");
+    var enlace = document.createElement("a");
+    enlace.setAttribute("href", datos.fuente);
+    enlace.textContent = datos.fuente.split("/")[2] || datos.fuente;
+    dd.appendChild(enlace);
+    dl.appendChild(dt);
+    dl.appendChild(dd);
+    var nombre = document.createElement("strong");
+    nombre.textContent = datos.country;
+    card.textContent = "";
+    card.appendChild(nombre);
+    card.appendChild(dl);
+    card.scrollIntoView({ block: "nearest", behavior: sinMovimiento.matches ? "auto" : "smooth" });
+  }
+  Array.prototype.forEach.call(paises, function (path, indice) {
+    path.addEventListener("click", function () { mostrar(path); });
+    path.addEventListener("keydown", function (evento) {
+      var tecla = evento.key;
+      if (tecla === "Enter" || tecla === " " || tecla === "Spacebar") {
+        evento.preventDefault();
+        mostrar(path);
+      } else if (tecla === "ArrowRight" || tecla === "ArrowDown") {
+        evento.preventDefault();
+        paises[(indice + 1) % paises.length].focus();
+      } else if (tecla === "ArrowLeft" || tecla === "ArrowUp") {
+        evento.preventDefault();
+        paises[(indice + paises.length - 1) % paises.length].focus();
+      }
+    });
+  });
+})();
+</script>"""
 
 
 def page_paths(key: str) -> dict[str, str]:
@@ -558,21 +626,34 @@ def render_map(
         contorno = "var(--text)" if pais and pais.robotaxi_comercial else "var(--border)"
         ancho = "1.2" if pais and pais.robotaxi_comercial else "0.3"
         data_iso = f' data-iso="{escape(pais.iso)}"' if pais else ""
+        atributos = ""
+        if pais:
+            atributos = "".join(
+                f' {campo}="{escape(valor)}"' for campo, valor in atributos_pais(pais, lang).items()
+            ) + ' role="button" tabindex="0"'
         paths.append(
-            f'<path{data_iso} d="{geometria.path}" fill="{relleno}" stroke="{contorno}"'
+            f'<path{data_iso}{atributos} d="{geometria.path}" fill="{relleno}" stroke="{contorno}"'
             f' stroke-width="{ancho}" aria-label="{escape(nombre)}"><title>{escape(nombre)}</title></path>'
         )
     svg = (
-        f'<svg class="world-map" viewBox="0 0 {SVG_ANCHO} {SVG_ALTO}" role="img"'
+        f'<svg class="world-map" viewBox="0 0 {SVG_ANCHO} {SVG_ALTO}" role="group"'
         f' aria-label="{escape(text["map_title"])}">'
         f'<title>{escape(text["map_title"])}</title>{"".join(paths)}</svg>'
+    )
+    card = (
+        '<div class="map-card" id="map-card" role="status" aria-live="polite"'
+        f' data-label-nivel="{escape(text["map_level"])}"'
+        f' data-label-robotaxis="{escape(text["map_robotaxi"])}"'
+        f' data-label-responsable="{escape(text["map_liability"])}"'
+        f' data-label-fuente="{escape(text["map_source"])}">'
+        f"<p>{escape(text['map_card_hint'])}</p></div>"
     )
     rows = "".join(
         "<tr>"
         f'<th scope="row">{escape(pais.nombre_es if lang == "es" else pais.nombre_en)}</th>'
         f"<td>{escape(pais.nivel)}</td>"
-        f"<td>{escape(text['map_robotaxi_yes'] if pais.robotaxi_comercial else text['map_robotaxi_no'])}</td>"
-        f"<td>{escape(text['map_liability_by_level'][pais.nivel])}</td>"
+        f"<td>{escape(ROBOTAXI_LABEL[lang][pais.robotaxi_comercial])}</td>"
+        f"<td>{escape(RESPONSABLE_POR_NIVEL[lang][pais.nivel])}</td>"
         f'<td><a href="{escape(pais.fuente_oficial)}">{escape(text["map_source"])}</a></td>'
         "</tr>"
         for pais in paises
@@ -590,16 +671,18 @@ def render_map(
     datos = json.dumps(paises_como_dicts(paises), ensure_ascii=False).replace("</", "<\\/")
     body = (
         f"{svg}\n"
+        f"{card}\n"
         f"<p>{escape(text['map_legend'])}</p>\n"
         f"{tabla}\n"
-        f'<script type="application/json" id="map-countries">{datos}</script>'
+        f'<script type="application/json" id="map-countries">{datos}</script>\n'
+        f"{MAP_SCRIPT}"
     )
     return render_page(
         title=text["map_title"],
         body=body,
         lang=lang,
         paths=page_paths("map"),
-        extra_style=HOME_STYLE,
+        extra_style=HOME_STYLE + MAP_STYLE,
     )
 
 

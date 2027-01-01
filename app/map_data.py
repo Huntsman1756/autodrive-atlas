@@ -176,6 +176,38 @@ def cargar_paises(path: Path | str = DEFAULT_MAP_PATH) -> tuple[PaisMapa, ...]:
 
 CAMPOS = ("iso", "nombre_es", "nombre_en", "nivel", "robotaxi_comercial", "fuente_oficial")
 
+# Localised labels shared by the accessible table and the interactive country card,
+# so the SVG data-* attributes and the table can never drift apart.
+RESPONSABLE_POR_NIVEL: dict[str, dict[str, str]] = {
+    "es": {
+        "L2+": "Conductor humano",
+        "L3": "Conductor humano (debe retomar el control)",
+        "L4": "Operador autorizado",
+    },
+    "en": {
+        "L2+": "Human driver",
+        "L3": "Human driver (must take over)",
+        "L4": "Authorised operator",
+    },
+}
+ROBOTAXI_LABEL: dict[str, dict[bool, str]] = {
+    "es": {True: "Sí", False: "No"},
+    "en": {True: "Yes", False: "No"},
+}
+
+
+def atributos_pais(pais: PaisMapa, lang: str = "es") -> dict[str, str]:
+    """The data-* attributes each SVG path carries, enough to build the country card."""
+    if lang not in RESPONSABLE_POR_NIVEL:
+        raise ValueError(f"unsupported language: {lang}")
+    return {
+        "data-country": pais.nombre_es if lang == "es" else pais.nombre_en,
+        "data-nivel": pais.nivel,
+        "data-robotaxis": ROBOTAXI_LABEL[lang][pais.robotaxi_comercial],
+        "data-responsable": RESPONSABLE_POR_NIVEL[lang][pais.nivel],
+        "data-fuente": pais.fuente_oficial,
+    }
+
 
 def paises_como_dicts(paises: tuple[PaisMapa, ...]) -> list[dict[str, object]]:
     return [pais.model_dump() for pais in paises]
