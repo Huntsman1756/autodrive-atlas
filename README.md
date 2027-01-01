@@ -34,7 +34,7 @@ Descargas servidas por la web (rutas relativas a `https://autodrive.h1756.es`):
 | `/data/paises.csv` | CSV | Dataset maestro de países del mapa: una fila por país |
 | `/data/paises.json` | JSON | El mismo dataset, como lista de objetos |
 | `/estado.json` | JSON | Estado de frescura y caídas de cada fuente oficial |
-| `/api/v1/records` | JSON | Registros oficiales guardados (informes de incidentes NHTSA) con su procedencia |
+| `/api/v1/records` | JSON | Registros oficiales guardados (informes de incidentes NHTSA) con su procedencia; de 100 en 100, con `limit` (hasta 500) y `offset` |
 | `/compartir.json` | JSON | Cifra del mes cerrado con su texto; responde 404 si aún no hay mes cerrado |
 | `/llms.txt`, `/sitemap.xml` | texto / XML | Índice para agentes y mapa del sitio |
 

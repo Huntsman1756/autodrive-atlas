@@ -8,7 +8,7 @@ import sqlite3
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app import collector, share, status, storage, web
@@ -58,7 +58,7 @@ def estado(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> HTMLRespon
 @app.get("/compartir.json")
 def compartir_json(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> dict[str, object]:
     """Shareable monthly figure with its five fixed fields, computed from stored official reports."""
-    data = share.build_share(storage.list_records(conn), base_url=web.BASE_URL)
+    data = share.build_share(storage.iter_incidents(conn), base_url=web.BASE_URL)
     if data is None:
         raise HTTPException(status_code=404, detail="no closed month yet")
     return data
@@ -67,18 +67,22 @@ def compartir_json(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> di
 @app.get("/compartir/", response_class=HTMLResponse)
 def compartir(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> HTMLResponse:
     """Fixed page explaining the monthly figure, same text and number as /compartir.json."""
-    data = share.build_share(storage.list_records(conn), base_url=web.BASE_URL)
+    data = share.build_share(storage.iter_incidents(conn), base_url=web.BASE_URL)
     if data is None:
         raise HTTPException(status_code=404, detail="no closed month yet")
     return HTMLResponse(share.render_page(data, base_url=web.BASE_URL))
 
 
 @app.get("/api/v1/records")
-def records(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> dict[str, object]:
-    items = storage.list_records(conn)
+def records(
+    conn: Annotated[sqlite3.Connection, Depends(get_conn)],
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict[str, object]:
+    items = storage.list_records(conn, limit=limit, offset=offset)
     for item in items:
         Provenance.model_validate(item["provenance"])
-    return {"records": items}
+    return {"total": storage.count_records(conn), "limit": limit, "offset": offset, "records": items}
 
 
 @app.post("/api/v1/records", status_code=201)
@@ -118,7 +122,7 @@ def update_accidents(
         for report in group["reports"]:
             storage.save_report(conn, {"kind": REPORT_KIND, "payload": report, "provenance": provenance})
             reports += 1
-    return {"reports": reports, "stored": len(storage.list_records(conn))}
+    return {"reports": reports, "stored": storage.count_records(conn)}
 
 
 if __name__ == "__main__":

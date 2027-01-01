@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -11,6 +12,7 @@ from app.collector import REPORT_ID, REPORT_VERSION, SAME_INCIDENT_ID, version_k
 from app.provenance import SourcedRecord
 
 REPORT_KIND = "nhtsa_sgo_report"
+INCIDENT_FIELDS = (REPORT_ID, SAME_INCIDENT_ID, "Incident Date", "Report Submission Date")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records (
@@ -39,7 +41,9 @@ CREATE TABLE IF NOT EXISTS source_checks (
 
 
 def connect(db_path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path)
+    # FastAPI may open the connection in one worker thread and use it in another;
+    # each request has its own connection, so two requests never share it.
+    conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     return conn
@@ -122,8 +126,21 @@ def save_report(conn: sqlite3.Connection, record: SourcedRecord | dict[str, Any]
     return int(cur.lastrowid)
 
 
-def list_records(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    rows = conn.execute("SELECT * FROM records ORDER BY id").fetchall()
+def iter_incidents(conn: sqlite3.Connection) -> Iterator[dict[str, Any]]:
+    """Only the fields the monthly figure needs; whole reports do not fit in memory per visit."""
+    paths = [f'$."{name}"' for name in INCIDENT_FIELDS]
+    columns = ", ".join("json_extract(payload, ?)" for _ in paths)
+    rows = conn.execute(f"SELECT {columns} FROM records", paths)
+    for row in rows:
+        yield {"payload": dict(zip(INCIDENT_FIELDS, tuple(row), strict=True))}
+
+
+def count_records(conn: sqlite3.Connection) -> int:
+    return int(conn.execute("SELECT COUNT(*) FROM records").fetchone()[0])
+
+
+def list_records(conn: sqlite3.Connection, *, limit: int = -1, offset: int = 0) -> list[dict[str, Any]]:
+    rows = conn.execute("SELECT * FROM records ORDER BY id LIMIT ? OFFSET ?", (limit, offset)).fetchall()
     return [
         {
             "id": row["id"],

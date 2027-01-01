@@ -72,7 +72,7 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertNotIn("incident.", html)
         self.assertNotIn("2026-02,", html)
         singular = web.render_home(catalog, "es", monthly=monthly_fixture(1))
-        self.assertIn("1 incidente de", singular)
+        self.assertIn("1 incidente con conducción automatizada o asistida", singular)
 
     def test_empty_region_shows_neutral_dash_instead_of_not_allowed(self):
         payload = json.loads(DEFAULT_CATALOG_PATH.read_text(encoding="utf-8"))
