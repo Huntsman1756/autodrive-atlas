@@ -7,17 +7,24 @@
         "id": "unece-wp29-ads-regulations",
         "jurisdiction": "UNECE",
         "region": "europe",
-        "instrument": "UN R157 (ALKS), UN R171 (DCAS), GTR ADS",
-        "sae_levels": ["L2", "L3", "L4", "L5"],
-        "status": "in_force",
-        "summary": "International UNECE vehicle regulations for automated lane keeping (R157), driver control assistance (R171) and the global technical regulation on automated driving systems adopted in June 2026."
+        "instrument": "UN GTR No. 26 on Automated Driving Systems",
+        "sae_levels": [
+          "L3",
+          "L4",
+          "L5"
+        ],
+        "status": "adopted",
+        "summary": "Global technical regulation on automated driving systems adopted by UNECE WP.29 on 24 June 2026, alongside UN Regulation No. 185.",
+        "effective_date": "2026-06-24"
       },
       "provenance": {
-        "source_url": "https://unece.org/transport/vehicle-regulations",
+        "source_url": "https://unece.org/transport/documents/2026/10/standards/un-gtr-no-26-automated-driving-systems",
         "authority": "UNECE WP.29/GRVA",
         "verified_at": "2026-12-31",
         "license": "UN public documents; citation and link permitted",
-        "evidence_hash": "8fde2123b767f09a7c740325796fe66bc1957eb580a1ea83913d1423ce0989fd"
+        "evidence_hash": null,
+        "robots_blocked": true,
+        "verificado": true
       }
     },
     {
@@ -27,7 +34,10 @@
         "jurisdiction": "EU",
         "region": "europe",
         "instrument": "Commission Implementing Regulation (EU) 2022/1426",
-        "sae_levels": ["L3", "L4"],
+        "sae_levels": [
+          "L3",
+          "L4"
+        ],
         "status": "in_force",
         "summary": "EU type-approval rules for the fully automated driving systems of automated vehicles, alongside Regulation (EU) 2019/2144 on general vehicle safety."
       },
@@ -36,7 +46,8 @@
         "authority": "European Union (EUR-Lex)",
         "verified_at": "2026-12-31",
         "license": "Commission Decision 2011/833/EU reuse",
-        "evidence_hash": "6d7c9f8b44f47abed2019fb8a7e0b2589af3ca7708f36a78e08b3a87efb7d56d"
+        "evidence_hash": "6d7c9f8b44f47abed2019fb8a7e0b2589af3ca7708f36a78e08b3a87efb7d56d",
+        "verificado": true
       }
     },
     {
@@ -45,17 +56,20 @@
         "id": "de-afgbv",
         "jurisdiction": "DE",
         "region": "europe",
-        "instrument": "Autonomous Driving Act (AFGBV)",
-        "sae_levels": ["L4"],
+        "instrument": "AFGBV – Verordnung zur Genehmigung und zum Betrieb von Kraftfahrzeugen mit autonomer Fahrfunktion in festgelegten Betriebsbereichen",
+        "sae_levels": [
+          "L4"
+        ],
         "status": "in_force",
-        "summary": "German national framework for driverless Level 4 operation and approval of defined operating areas, overseen by the KBA."
+        "summary": "German Verordnung (regulation) implementing the Level 4 framework of the Road Traffic Act (StVG § 1d) for driverless operation in defined operating areas, overseen by the KBA."
       },
       "provenance": {
         "source_url": "https://www.gesetze-im-internet.de/afgbv/index.html",
         "authority": "KBA / Bundesministerium (AFGBV)",
         "verified_at": "2026-12-31",
         "license": "German federal laws exempt from copyright (Section 5 UrhG)",
-        "evidence_hash": "a0c31feede0a1b04d4537c2e3b43a6de0e009a944704efb551e4ba39d4fa2cd7"
+        "evidence_hash": "a0c31feede0a1b04d4537c2e3b43a6de0e009a944704efb551e4ba39d4fa2cd7",
+        "verificado": true
       }
     },
     {
@@ -65,16 +79,46 @@
         "jurisdiction": "UK",
         "region": "europe",
         "instrument": "Automated Vehicles Act 2024",
-        "sae_levels": ["L3", "L4", "L5"],
+        "sae_levels": [
+          "L3",
+          "L4",
+          "L5"
+        ],
         "status": "framework",
-        "summary": "UK framework for automated vehicles introducing the user-in-charge and no-user-in-charge concepts, authorisation and liability rules."
+        "summary": "UK framework for automated vehicles introducing the user-in-charge and no-user-in-charge concepts, authorisation and liability rules.",
+        "effective_date": "2024-05-20"
       },
       "provenance": {
         "source_url": "https://www.legislation.gov.uk/ukpga/2024/10/contents",
         "authority": "UK Parliament / legislation.gov.uk",
         "verified_at": "2026-12-31",
         "license": "Open Government Licence v3.0",
-        "evidence_hash": "111a4e6098c1564787869d25e3fe882b3b394be2ea5f0383aa563d0ae5cc3f69"
+        "evidence_hash": "111a4e6098c1564787869d25e3fe882b3b394be2ea5f0383aa563d0ae5cc3f69",
+        "verificado": true
+      }
+    },
+    {
+      "kind": "guidance",
+      "payload": {
+        "id": "uk-dft-self-driving-vehicles-list",
+        "jurisdiction": "UK",
+        "region": "europe",
+        "instrument": "DfT/CCAV list of self-driving vehicles for use in Great Britain",
+        "sae_levels": [
+          "L3",
+          "L4",
+          "L5"
+        ],
+        "status": "framework",
+        "summary": "Official GOV.UK list of vehicles listed as self-driving for use in Great Britain; it states that no self-driving vehicles are currently listed."
+      },
+      "provenance": {
+        "source_url": "https://www.gov.uk/guidance/self-driving-vehicles-listed-for-use-in-great-britain",
+        "authority": "Department for Transport / CCAV (UK)",
+        "verified_at": "2026-12-31",
+        "license": "Open Government Licence v3.0",
+        "evidence_hash": "7c50ac6c86790f43f4ed485a11a1c0504b8bbc8d703de9c222ea04425474118f",
+        "verificado": true
       }
     },
     {
@@ -84,7 +128,10 @@
         "jurisdiction": "ES",
         "region": "europe",
         "instrument": "DGT ES-AV programme",
-        "sae_levels": ["L3", "L4"],
+        "sae_levels": [
+          "L3",
+          "L4"
+        ],
         "status": "pilot",
         "summary": "Spanish DGT framework for authorising autonomous vehicle tests and pre-homologation of automated vehicles."
       },
@@ -93,7 +140,8 @@
         "authority": "DGT (Spain)",
         "verified_at": "2026-12-31",
         "license": "DGT legal notice / Law 37/2007 public sector reuse",
-        "evidence_hash": "330bf97f2539088520beeb91453a182602e05dfc7f0d028003d9125e31782048"
+        "evidence_hash": "330bf97f2539088520beeb91453a182602e05dfc7f0d028003d9125e31782048",
+        "verificado": true
       }
     },
     {
@@ -103,7 +151,10 @@
         "jurisdiction": "FR",
         "region": "europe",
         "instrument": "Decree 2021-873 on automated transport systems",
-        "sae_levels": ["L3", "L4"],
+        "sae_levels": [
+          "L3",
+          "L4"
+        ],
         "status": "in_force",
         "summary": "French decree setting the rules for circulation of automated transport systems on public roads."
       },
@@ -112,7 +163,9 @@
         "authority": "Legifrance (France)",
         "verified_at": "2026-12-31",
         "license": "Licence Ouverte 2.0 (Etalab)",
-        "evidence_hash": "14809d0ef16333d0e57be5f44397f0ab71489c27ab85a2e16dd6ba395af9ff59"
+        "evidence_hash": null,
+        "robots_blocked": true,
+        "verificado": true
       }
     },
     {
@@ -121,17 +174,21 @@
         "id": "jp-mlit-npa-level4",
         "jurisdiction": "JP",
         "region": "asia",
-        "instrument": "Road Traffic Act Level 4 framework and MLIT/NPA permits",
-        "sae_levels": ["L4"],
+        "instrument": "Road Transport Vehicle Act Level 4 approval (MLIT)",
+        "sae_levels": [
+          "L4"
+        ],
         "status": "in_force",
-        "summary": "Japanese framework for Specified Autonomous Operation at Level 4 and the RoAD to the L4 pilot route permits by MLIT and NPA."
+        "summary": "Japan's first Level 4 approval for a driverless vehicle under the Road Transport Vehicle Act, granted on 30 March 2023 for the Eiheiji, Fukui service.",
+        "effective_date": "2023-03-30"
       },
       "provenance": {
-        "source_url": "https://www.mlit.go.jp/en/index.html",
+        "source_url": "https://www.mlit.go.jp/report/press/jidosha07_hh_000442.html",
         "authority": "MLIT (Japan)",
         "verified_at": "2026-12-31",
         "license": "Government of Japan Standard Terms of Use",
-        "evidence_hash": "72dbe1b38224cf650bcdcfb5304864fcd208c817b902a9210eca883ca58722d9"
+        "evidence_hash": "b770fc705de5ed3dba116088776e60f868d74681977a83945ffefff75284d955",
+        "verificado": true
       }
     },
     {
@@ -140,17 +197,20 @@
         "id": "jp-npa-permits",
         "jurisdiction": "JP",
         "region": "asia",
-        "instrument": "NPA automated driving road permits",
-        "sae_levels": ["L4"],
+        "instrument": "Road Traffic Act specified autonomous operation permits (Level 4)",
+        "sae_levels": [
+          "L4"
+        ],
         "status": "in_force",
-        "summary": "National Police Agency rules and permits for Level 4 automated operation on public roads in Japan."
+        "summary": "National Police Agency overview of the Road Traffic Act amendment (Act No. 32 of 2022) creating the permit system for Level 4 specified autonomous operation without a driver, in force from April 2023."
       },
       "provenance": {
-        "source_url": "https://www.npa.go.jp/english/index.html",
+        "source_url": "https://www.npa.go.jp/bureau/traffic/selfdriving/index.html",
         "authority": "NPA (Japan)",
         "verified_at": "2026-12-31",
         "license": "Government of Japan Standard Terms of Use",
-        "evidence_hash": "edfab6c7bfdab8d102a6eb3c32b6e86a64e7dd28a0cf3a89c0209a4182beb8d1"
+        "evidence_hash": "0214023f4be58b13696d2d83654da5f3347835aa0decc560a6488b084739ad09",
+        "verificado": true
       }
     },
     {
@@ -159,17 +219,22 @@
         "id": "cn-miit-gb-44721-2026",
         "jurisdiction": "CN",
         "region": "asia",
-        "instrument": "GB 44721-2026 and national L3/L4 pilots",
-        "sae_levels": ["L3", "L4"],
+        "instrument": "GB 44721-2026 Intelligent and Connected Vehicles – Automated Driving System Safety Requirements",
+        "sae_levels": [
+          "L3",
+          "L4"
+        ],
         "status": "adopted",
-        "summary": "Mandatory Chinese national standard GB 44721-2026 for autonomous driving systems, in force from 1 July 2027, alongside MIIT national L3/L4 pilots."
+        "summary": "Mandatory Chinese national standard GB 44721-2026 for L3/L4 automated driving systems, approved and published on 30 July 2026 and in force from 1 July 2027.",
+        "effective_date": "2027-07-01"
       },
       "provenance": {
-        "source_url": "https://www.miit.gov.cn/",
+        "source_url": "https://www.miit.gov.cn/xwfb/gxdt/sjdt/art/2026/art_16d1319a933d4ffd8501e60dc4d88491.html",
         "authority": "MIIT (China)",
         "verified_at": "2026-12-31",
         "license": "Public regulatory documents; factual citation",
-        "evidence_hash": "f03a23ef7c76c08d39b5f3daa074468c2d93f3bb0cd7613172a52a7a39c48d82"
+        "evidence_hash": "4a12f10e179ab0d92e7d17ae7ebea1160584c3abe1e2889684771c11a97e9bfa",
+        "verificado": true
       }
     },
     {
@@ -178,17 +243,21 @@
         "id": "kr-molit-pilot-zones",
         "jurisdiction": "KR",
         "region": "asia",
-        "instrument": "Autonomous driving pilot zones and Level 4 roadmap",
-        "sae_levels": ["L4"],
+        "instrument": "Autonomous driving pilot zones designation notice",
+        "sae_levels": [
+          "L4"
+        ],
         "status": "pilot",
-        "summary": "South Korean MOLIT pilot zones for autonomous driving and roadmap for Level 4 commercialisation."
+        "summary": "South Korean MOLIT notice No. 2022-678 of 29 November 2022 designating and modifying autonomous driving pilot zones under Article 7 of the Autonomous Vehicle Act.",
+        "effective_date": "2022-11-29"
       },
       "provenance": {
-        "source_url": "https://www.molit.go.kr/english/intro.do",
+        "source_url": "https://www.molit.go.kr/USR/I0204/m_45/dtl.jsp?idx=17643",
         "authority": "MOLIT (South Korea)",
         "verified_at": "2026-12-31",
         "license": "KOGL (Korea Open Government License)",
-        "evidence_hash": "1de2192ad348cb106abc2e87f966d9bc075da51eaec3964447c9ced039aa668e"
+        "evidence_hash": "2207455f69b0355311eca4b08ded10cae1b5bc01bdc2dc451936916975f698fa",
+        "verificado": true
       }
     },
     {
@@ -198,7 +267,9 @@
         "jurisdiction": "SG",
         "region": "asia",
         "instrument": "LTA Regulatory Sandbox and AV traffic rules",
-        "sae_levels": ["L4"],
+        "sae_levels": [
+          "L4"
+        ],
         "status": "pilot",
         "summary": "Singapore LTA regulatory sandbox for autonomous vehicles, traffic rules for AVs and the CETRAN evaluation framework."
       },
@@ -207,7 +278,8 @@
         "authority": "LTA (Singapore)",
         "verified_at": "2026-12-31",
         "license": "Singapore Open Data Licence / official citation",
-        "evidence_hash": "69aaab09039ed49917861f2d13ad64ada63abf67e3f4680316f240ea6cb59b66"
+        "evidence_hash": "69aaab09039ed49917861f2d13ad64ada63abf67e3f4680316f240ea6cb59b66",
+        "verificado": true
       }
     },
     {
@@ -217,7 +289,12 @@
         "jurisdiction": "US-FED",
         "region": "us",
         "instrument": "NHTSA Standing General Order 2021-01",
-        "sae_levels": ["L2", "L3", "L4", "L5"],
+        "sae_levels": [
+          "L2",
+          "L3",
+          "L4",
+          "L5"
+        ],
         "status": "in_force",
         "summary": "US federal standing general order requiring manufacturers and operators to report ADS and ADAS crash incidents to NHTSA."
       },
@@ -226,7 +303,8 @@
         "authority": "NHTSA (US Federal)",
         "verified_at": "2026-12-31",
         "license": "Public domain (17 U.S.C. Section 105)",
-        "evidence_hash": "b10fc487e2cf7f3cb15eb7798003af00b57f8dc71919b1472b33c10b09783471"
+        "evidence_hash": "b10fc487e2cf7f3cb15eb7798003af00b57f8dc71919b1472b33c10b09783471",
+        "verificado": true
       }
     },
     {
@@ -236,7 +314,10 @@
         "jurisdiction": "US-CA",
         "region": "us",
         "instrument": "California DMV autonomous vehicle permits",
-        "sae_levels": ["L3", "L4"],
+        "sae_levels": [
+          "L3",
+          "L4"
+        ],
         "status": "in_force",
         "summary": "California DMV autonomous vehicle testing and deployment permits, annual disengagement reports and collision reports."
       },
@@ -245,7 +326,8 @@
         "authority": "California DMV",
         "verified_at": "2026-12-31",
         "license": "California public records (CPRA); cite source",
-        "evidence_hash": "d1d5f38fc657d2f0e98f351c253cd974664b967a1330d5ee0ca476d4c94de2be"
+        "evidence_hash": "d1d5f38fc657d2f0e98f351c253cd974664b967a1330d5ee0ca476d4c94de2be",
+        "verificado": true
       }
     },
     {
@@ -255,7 +337,9 @@
         "jurisdiction": "US-CA",
         "region": "us",
         "instrument": "CPUC autonomous vehicle passenger service",
-        "sae_levels": ["L4"],
+        "sae_levels": [
+          "L4"
+        ],
         "status": "in_force",
         "summary": "California PUC programme and quarterly reporting for commercial autonomous vehicle passenger services."
       },
@@ -264,7 +348,8 @@
         "authority": "California PUC (CPUC)",
         "verified_at": "2026-12-31",
         "license": "California public records (CPRA); cite source",
-        "evidence_hash": "4a328ce212e3f6be58084de7f171467f691c6a791b3e733c3fb9fb0ad9df0e91"
+        "evidence_hash": "4a328ce212e3f6be58084de7f171467f691c6a791b3e733c3fb9fb0ad9df0e91",
+        "verificado": true
       }
     }
   ]

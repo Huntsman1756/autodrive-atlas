@@ -1,8 +1,8 @@
 """Verified official regulatory catalog schema and loader.
 
-Provenance evidence_hash is the sha256 of the fetched official document, or of the
-catalogued citation locator for portals that block automated clients (UNECE,
-Legifrance, MOLIT), as documented in docs/autopilot/estudio.md.
+Provenance evidence_hash is the sha256 of the fetched official document. When the
+official portal blocks automated clients, the record sets robots_blocked instead
+of pretending a citation hash is the document fingerprint.
 """
 
 from __future__ import annotations
@@ -47,6 +47,7 @@ class CatalogPayload(BaseModel):
     sae_levels: tuple[str, ...]
     status: Literal["in_force", "adopted", "framework", "pilot"]
     summary: str
+    effective_date: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -71,6 +72,16 @@ class CatalogPayload(BaseModel):
             raise ValueError(f"{info.field_name} is required")
         return text
 
+    @field_validator("effective_date")
+    @classmethod
+    def check_effective_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        from datetime import date
+
+        date.fromisoformat(value)
+        return value
+
     @field_validator("sae_levels")
     @classmethod
     def check_sae_levels(cls, value: tuple[str, ...]) -> tuple[str, ...]:
@@ -94,7 +105,7 @@ class CatalogPayload(BaseModel):
 class CatalogEntry(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    kind: Literal["regulation"]
+    kind: Literal["regulation", "guidance"]
     payload: CatalogPayload
     provenance: Provenance
 

@@ -6,7 +6,7 @@ import re
 from datetime import UTC, date, datetime
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -52,7 +52,9 @@ class Provenance(BaseModel):
     authority: str
     verified_at: str
     license: str
-    evidence_hash: str
+    evidence_hash: str | None = None
+    robots_blocked: bool = False
+    verificado: bool = True
 
     @field_validator("source_url")
     @classmethod
@@ -75,11 +77,22 @@ class Provenance(BaseModel):
 
     @field_validator("evidence_hash")
     @classmethod
-    def check_evidence_hash(cls, value: str) -> str:
+    def check_evidence_hash(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         text = value.strip().lower()
         if not SHA256_RE.match(text):
             raise ValueError("evidence_hash must be a 64-char sha256 hex digest")
         return text
+
+    @model_validator(mode="after")
+    def check_robots_blocked_hash(self):
+        if self.robots_blocked:
+            if self.evidence_hash is not None:
+                raise ValueError("robots_blocked sources must not store evidence_hash")
+        elif self.evidence_hash is None:
+            raise ValueError("evidence_hash is required unless robots_blocked is true")
+        return self
 
 
 class SourcedRecord(BaseModel):

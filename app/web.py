@@ -50,6 +50,7 @@ TEXT = {
         "map_robotaxi_no": "No",
         "map_legend": "Colores por nivel SAE (L2+, L3, L4); los países con robotaxi comercial llevan contorno oscuro.",
         "comparador_source": "Fuente",
+        "unconfirmed": "sin confirmar",
         "calendar_title": "Calendario regulatorio 2027",
         "calendar_status": {"confirmado": "confirmado", "previsto": "previsto"},
         "calendar_source": "Fuente",
@@ -81,6 +82,7 @@ TEXT = {
         "map_robotaxi_no": "No",
         "map_legend": "Colours by SAE level (L2+, L3, L4); countries with a commercial robotaxi carry a dark outline.",
         "comparador_source": "Source",
+        "unconfirmed": "unconfirmed",
         "calendar_title": "2027 regulatory calendar",
         "calendar_status": {"confirmado": "confirmed", "previsto": "expected"},
         "calendar_source": "Source",
@@ -211,7 +213,9 @@ def render_home(catalog: Catalog, lang: str = "es") -> str:
     text = TEXT[lang]
     entries = "".join(
         f'<li id="{escape(entry.payload.id)}"><strong>{escape(entry.payload.instrument)}</strong>: '
-        f"{escape(entry.payload.summary)}</li>"
+        f"{escape(entry.payload.summary)}"
+        + ("" if entry.provenance.verificado else f" <em>{escape(text['unconfirmed'])}</em>")
+        + "</li>"
         for entry in catalog.entries
     )
     body = (
@@ -276,7 +280,9 @@ def render_calendar(hitos: tuple[HitoCalendario, ...], lang: str = "es") -> str:
         f"<td><strong>{escape(hito.titulo if lang == 'es' else hito.titulo_en)}</strong>: "
         f"{escape(hito.resumen_es if lang == 'es' else hito.resumen_en)}</td>"
         f"<td>{escape(hito.region)}</td>"
-        f"<td>{escape(text['calendar_status'][hito.estado])}</td>"
+        f"<td>{escape(text['calendar_status'][hito.estado])}"
+        + ("" if hito.verificado else f" · {escape(text['unconfirmed'])}")
+        + "</td>"
         f'<td><a href="{escape(hito.fuente)}">{escape(text["calendar_source"])}</a></td>'
         "</tr>"
         for hito in hitos
@@ -301,7 +307,9 @@ def render_comparador(comparador: Comparador, lang: str = "es") -> str:
     rows = "".join(
         "<tr>"
         f'<th scope="row">{escape(fila.etiqueta.es if lang == "es" else fila.etiqueta.en)} '
-        f'<a href="{escape(fila.fuente)}">{escape(text["comparador_source"])}</a></th>'
+        f'<a href="{escape(fila.fuente)}">{escape(text["comparador_source"])}</a>'
+        + ("" if fila.verificado else f" · <em>{escape(text['unconfirmed'])}</em>")
+        + "</th>"
         + "".join(
             f"<td>{escape(getattr(fila, columna.id).es if lang == 'es' else getattr(fila, columna.id).en)}</td>"
             for columna in comparador.columnas

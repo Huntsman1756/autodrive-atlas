@@ -57,6 +57,18 @@ class ProvenanceTest(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     Provenance.model_validate({**PROVENANCE, "verified_at": verified_at})
 
+    def test_robots_blocked_requires_declared_block_instead_of_hash(self):
+        blocked = Provenance.model_validate(
+            {key: value for key, value in PROVENANCE.items() if key != "evidence_hash"}
+            | {"robots_blocked": True}
+        )
+        self.assertIsNone(blocked.evidence_hash)
+        self.assertTrue(blocked.robots_blocked)
+        with self.assertRaises(ValidationError):
+            Provenance.model_validate({**PROVENANCE, "robots_blocked": True})
+        with self.assertRaises(ValidationError):
+            Provenance.model_validate({k: v for k, v in PROVENANCE.items() if k != "evidence_hash"})
+
     def test_invalid_hash_rejected(self):
         for evidence_hash in ["", "abc", "g" * 64, "a" * 63]:
             with self.subTest(evidence_hash=evidence_hash):

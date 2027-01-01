@@ -1,13 +1,28 @@
 {
   "columnas": [
-    {"id": "particular", "es": "Coche particular", "en": "Private car"},
-    {"id": "robotaxi", "es": "Robotaxi", "en": "Robotaxi"},
-    {"id": "transporte_publico", "es": "Transporte público", "en": "Public transport"}
+    {
+      "id": "particular",
+      "es": "Coche particular",
+      "en": "Private car"
+    },
+    {
+      "id": "robotaxi",
+      "es": "Robotaxi",
+      "en": "Robotaxi"
+    },
+    {
+      "id": "transporte_publico",
+      "es": "Transporte público",
+      "en": "Public transport"
+    }
   ],
   "filas": [
     {
       "id": "quien_conduce",
-      "etiqueta": {"es": "Quién conduce", "en": "Who drives"},
+      "etiqueta": {
+        "es": "Quién conduce",
+        "en": "Who drives"
+      },
       "particular": {
         "es": "El conductor humano supervisa el sistema en todo momento (L2+) o debe estar listo para retomar el control cuando el sistema lo pide (L3).",
         "en": "A human driver monitors the system at all times (L2+) or must be ready to take over when the system asks (L3)."
@@ -20,15 +35,19 @@
         "es": "El operador del servicio; el vehículo puede circular en modo automatizado en rutas autorizadas.",
         "en": "The service operator; the vehicle may run in automated mode on authorised routes."
       },
-      "fuente": "https://unece.org/transport/vehicle-regulations",
-      "catalogo_id": "unece-wp29-ads-regulations"
+      "fuente": "https://unece.org/transport/documents/2026/10/standards/un-gtr-no-26-automated-driving-systems",
+      "catalogo_id": "unece-wp29-ads-regulations",
+      "verificado": true
     },
     {
       "id": "nivel_sae",
-      "etiqueta": {"es": "Nivel SAE alcanzable hoy", "en": "SAE level achievable today"},
+      "etiqueta": {
+        "es": "Nivel SAE alcanzable hoy",
+        "en": "SAE level achievable today"
+      },
       "particular": {
-        "es": "L2+ y L3 según el país: asistencia con supervisión humana (L2+) y L3 solo donde la ley lo autoriza (Alemania, Reino Unido). No hay L4 a la venta a particulares.",
-        "en": "L2+ and L3 depending on the country: driver assistance under human supervision (L2+) and L3 only where the law allows it (Germany, United Kingdom). No L4 is on sale to private buyers."
+        "es": "L2+ y L3 según el país: asistencia con supervisión humana (L2+) y L3 solo donde la ley lo autoriza (Alemania). No hay L4 a la venta a particulares.",
+        "en": "L2+ and L3 depending on the country: driver assistance under human supervision (L2+) and L3 only where the law allows it (Germany). No L4 is on sale to private buyers."
       },
       "robotaxi": {
         "es": "L4, y solo para flotas autorizadas en zonas concretas.",
@@ -39,14 +58,18 @@
         "en": "L3/L4 on pilot routes authorised by the transport authority."
       },
       "fuente": "https://www.gesetze-im-internet.de/afgbv/index.html",
-      "catalogo_id": "de-afgbv"
+      "catalogo_id": "de-afgbv",
+      "verificado": true
     },
     {
       "id": "disponibilidad_geografica",
-      "etiqueta": {"es": "Disponibilidad geográfica", "en": "Geographic availability"},
+      "etiqueta": {
+        "es": "Disponibilidad geográfica",
+        "en": "Geographic availability"
+      },
       "particular": {
-        "es": "Venta y uso legal según el país: L2+ en España y Francia, L3 en Alemania y Reino Unido.",
-        "en": "On sale and legal use depends on the country: L2+ in Spain and France, L3 in Germany and the United Kingdom."
+        "es": "Venta y uso legal según el país: L2+ en España y Francia, L3 en Alemania. En Reino Unido la ley marco existe, pero no hay vehículos de conducción automatizada listados para uso en vía pública.",
+        "en": "On sale and legal use depends on the country: L2+ in Spain and France, L3 in Germany. In the United Kingdom the framework Act exists, but no self-driving vehicles are listed for use on public roads."
       },
       "robotaxi": {
         "es": "Zonas concretas con permiso de operación comercial, como California (DMV y CPUC) y ciudades de China (MIIT).",
@@ -56,12 +79,16 @@
         "es": "Rutas piloto en Japón (permisos MLIT/NPA) y en Francia (Decreto 2021-873).",
         "en": "Pilot routes in Japan (MLIT/NPA permits) and in France (Decree 2021-873)."
       },
-      "fuente": "https://www.dgt.es/muevete-con-seguridad/vehiculos-autonomos/",
-      "catalogo_id": "es-dgt-es-av"
+      "fuente": "https://www.gov.uk/guidance/self-driving-vehicles-listed-for-use-in-great-britain",
+      "catalogo_id": "uk-dft-self-driving-vehicles-list",
+      "verificado": true
     },
     {
       "id": "coste_aproximado",
-      "etiqueta": {"es": "Coste aproximado", "en": "Approximate cost"},
+      "etiqueta": {
+        "es": "Coste aproximado",
+        "en": "Approximate cost"
+      },
       "particular": {
         "es": "Pago único del vehículo y sus mantenimientos; no hay tarifa por trayecto.",
         "en": "One-off purchase of the vehicle plus running costs; no per-trip fare."
@@ -75,11 +102,15 @@
         "en": "Ticket or travel pass of the public operator, with the subsidy set by the administration."
       },
       "fuente": "https://www.cpuc.ca.gov/regulatory-services/licensing/transportation-licensing-and-analysis-branch/autonomous-vehicle-programs/quarterly-reporting",
-      "catalogo_id": "us-ca-cpuc-av-passenger-service"
+      "catalogo_id": "us-ca-cpuc-av-passenger-service",
+      "verificado": true
     },
     {
       "id": "supervisor_humano",
-      "etiqueta": {"es": "Supervisor humano", "en": "Human supervisor"},
+      "etiqueta": {
+        "es": "Supervisor humano",
+        "en": "Human supervisor"
+      },
       "particular": {
         "es": "Sí: el conductor humano es el responsable legal y supervisa siempre en L2+; en L3 debe poder retomar el control.",
         "en": "Yes: the human driver is legally responsible and always supervises at L2+; at L3 they must be able to take over."
@@ -93,11 +124,15 @@
         "en": "Operator staff, on board or in remote supervision, depending on the route authorisation."
       },
       "fuente": "https://www.legislation.gov.uk/ukpga/2024/10/contents",
-      "catalogo_id": "uk-automated-vehicles-act-2024"
+      "catalogo_id": "uk-automated-vehicles-act-2024",
+      "verificado": true
     },
     {
       "id": "ejemplo_real",
-      "etiqueta": {"es": "Ejemplo real con fuente", "en": "Real example with source"},
+      "etiqueta": {
+        "es": "Ejemplo real con fuente",
+        "en": "Real example with source"
+      },
       "particular": {
         "es": "Turismos homologados con UN R157 (ALKS) o UN R171 (DCAS) en Europa, y el programa DGT ES-AV en España.",
         "en": "Cars type-approved under UN R157 (ALKS) or UN R171 (DCAS) in Europe, and the DGT ES-AV programme in Spain."
@@ -110,8 +145,9 @@
         "es": "Rutas automatizadas de nivel 4 con permisos del MLIT y la NPA en Japón, y sistemas de transporte automatizado bajo el Decreto 2021-873 en Francia.",
         "en": "Level 4 automated routes permitted by MLIT and the NPA in Japan, and automated transport systems under Decree 2021-873 in France."
       },
-      "fuente": "https://www.mlit.go.jp/en/index.html",
-      "catalogo_id": "jp-mlit-npa-level4"
+      "fuente": "https://www.mlit.go.jp/report/press/jidosha07_hh_000442.html",
+      "catalogo_id": "jp-mlit-npa-level4",
+      "verificado": true
     }
   ]
 }

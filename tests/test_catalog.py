@@ -12,11 +12,13 @@ if str(ROOT) not in sys.path:
 
 from pydantic import ValidationError  # noqa: E402
 
+from app.calendar import DEFAULT_CALENDAR_PATH, cargar_calendario, rango_fechas  # noqa: E402
 from app.catalog import (  # noqa: E402
     DEFAULT_CATALOG_PATH,
     Catalog,
     load_catalog,
 )
+from app.comparador import DEFAULT_COMPARADOR_PATH, cargar_comparador  # noqa: E402
 from scripts import check_links  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "catalog_links.json"
@@ -36,9 +38,12 @@ class CatalogSchemaTest(unittest.TestCase):
         ids = [entry.payload.id for entry in catalog.entries]
         self.assertEqual(len(ids), len(set(ids)))
         for entry in catalog.entries:
-            self.assertEqual(entry.kind, "regulation")
+            self.assertIn(entry.kind, ("regulation", "guidance"))
             self.assertTrue(entry.provenance.source_url.startswith("https://"))
-            self.assertRegex(entry.provenance.evidence_hash, r"^[0-9a-f]{64}$")
+            if entry.provenance.robots_blocked:
+                self.assertIsNone(entry.provenance.evidence_hash)
+            else:
+                self.assertRegex(entry.provenance.evidence_hash, r"^[0-9a-f]{64}$")
 
     def test_invalid_entry_payload_rejected(self):
         mutations = [
@@ -92,6 +97,62 @@ class CatalogSchemaTest(unittest.TestCase):
         data["entries"].append(duplicate)
         with self.assertRaises(ValidationError):
             Catalog.model_validate(data)
+
+
+PORTADA_URLS = {
+    "https://unece.org/transport/vehicle-regulations",
+    "https://www.mlit.go.jp/en/index.html",
+    "https://www.npa.go.jp/english/index.html",
+    "https://www.molit.go.kr/english/intro.do",
+    "https://www.miit.gov.cn/",
+}
+
+
+class CatalogEvidenceTest(unittest.TestCase):
+    def test_verified_records_do_not_link_only_a_portal_homepage(self):
+        catalog = load_catalog()
+        for entry in catalog.entries:
+            if entry.provenance.verificado:
+                with self.subTest(entry=entry.payload.id):
+                    self.assertNotIn(entry.provenance.source_url.rstrip("/"), {u.rstrip("/") for u in PORTADA_URLS})
+
+    def test_robots_blocked_portals_declare_block_instead_of_citation_hash(self):
+        catalog = load_catalog()
+        blocked = {entry.payload.id for entry in catalog.entries if entry.provenance.robots_blocked}
+        self.assertTrue({"unece-wp29-ads-regulations", "fr-decret-2021-873"} <= blocked)
+        for entry in catalog.entries:
+            if entry.provenance.robots_blocked:
+                self.assertIsNone(entry.provenance.evidence_hash)
+                self.assertTrue(entry.provenance.source_url.startswith("https://"))
+
+    def test_catalog_comparator_and_calendar_agree_by_catalogo_id(self):
+        catalog = load_catalog()
+        by_id = {entry.payload.id: entry for entry in catalog.entries}
+        for fila in cargar_comparador(DEFAULT_COMPARADOR_PATH).filas:
+            with self.subTest(comparador=fila.id):
+                entry = by_id[fila.catalogo_id]
+                self.assertEqual(fila.fuente, entry.provenance.source_url)
+                if not entry.provenance.verificado:
+                    self.assertFalse(fila.verificado)
+        from datetime import date
+
+        for hito in cargar_calendario(DEFAULT_CALENDAR_PATH):
+            with self.subTest(calendar=hito.titulo):
+                entry = by_id[hito.catalogo_id]
+                if not hito.verificado:
+                    continue
+                self.assertTrue(entry.provenance.verificado)
+                if entry.payload.status in ("adopted", "in_force"):
+                    self.assertEqual(hito.estado, "confirmado")
+                if entry.payload.effective_date:
+                    moment = date.fromisoformat(entry.payload.effective_date)
+                    start, end = rango_fechas(hito)
+                    self.assertTrue(start <= moment <= end)
+
+    def test_category_names_afgbv_as_regulation_not_act(self):
+        entry = next(e for e in load_catalog().entries if e.payload.id == "de-afgbv")
+        self.assertIn("Verordnung", entry.payload.instrument)
+        self.assertNotIn("Act", entry.payload.instrument)
 
 
 class CheckLinksTest(unittest.TestCase):

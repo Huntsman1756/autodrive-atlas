@@ -5,7 +5,7 @@
     "nombre_en": "China",
     "nivel": "L4",
     "robotaxi_comercial": true,
-    "fuente_oficial": "https://www.miit.gov.cn/"
+    "fuente_oficial": "https://www.miit.gov.cn/xwfb/gxdt/sjdt/art/2026/art_16d1319a933d4ffd8501e60dc4d88491.html"
   },
   {
     "iso": "US",
@@ -29,7 +29,7 @@
     "nombre_en": "Japan",
     "nivel": "L4",
     "robotaxi_comercial": false,
-    "fuente_oficial": "https://www.mlit.go.jp/en/index.html"
+    "fuente_oficial": "https://www.mlit.go.jp/report/press/jidosha07_hh_000442.html"
   },
   {
     "iso": "DE",

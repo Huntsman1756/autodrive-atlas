@@ -65,6 +65,8 @@ class HitoCalendario(BaseModel):
     fuente: str
     resumen_es: str
     resumen_en: str
+    catalogo_id: str | None = None
+    verificado: bool = True
 
     @field_validator("titulo", "titulo_en", "region", "resumen_es", "resumen_en")
     @classmethod
@@ -104,4 +106,12 @@ def cargar_calendario(path: Path | str = DEFAULT_CALENDAR_PATH) -> tuple[HitoCal
     missing = sorted(REQUIRED_REGIONS - regions)
     if missing:
         raise ValueError(f"calendar dataset missing required regions: {missing}")
+    from app.catalog import load_catalog
+
+    known = {entry.payload.id for entry in load_catalog().entries}
+    for hito in hitos:
+        if hito.catalogo_id is not None and hito.catalogo_id not in known:
+            raise ValueError(f"catalogo_id not found in catalog.json: {hito.catalogo_id}")
+        if hito.catalogo_id is None:
+            raise ValueError(f"calendar milestone missing catalogo_id: {hito.titulo}")
     return tuple(sorted(hitos, key=lambda h: (rango_fechas(h)[0], rango_fechas(h)[1], h.titulo)))

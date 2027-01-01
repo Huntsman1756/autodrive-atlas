@@ -121,6 +121,16 @@ class ComparadorRoutesTest(unittest.TestCase):
         )
         self.assertIn("/es/comparador/", response.text)
 
+    def test_uk_l3_claim_uses_official_list_and_does_not_claim_sale(self):
+        fila = next(f for f in cargar_comparador(DEFAULT_COMPARADOR_PATH).filas if f.id == "disponibilidad_geografica")
+        self.assertIn("gov.uk", fila.fuente)
+        self.assertEqual(fila.catalogo_id, "uk-dft-self-driving-vehicles-list")
+        self.assertIn("no hay vehículos de conducción automatizada listados", fila.particular.es)
+        self.assertIn("no self-driving vehicles are listed", fila.particular.en)
+        nivel = next(f for f in cargar_comparador(DEFAULT_COMPARADOR_PATH).filas if f.id == "nivel_sae")
+        self.assertNotIn("Reino Unido", nivel.particular.es)
+        self.assertNotIn("United Kingdom", nivel.particular.en)
+
     def test_private_car_is_never_called_autonomous_without_l2_l3_qualifier(self):
         for path in ("/es/comparador/", "/en/comparator/"):
             text = self.client.get(path).text
