@@ -62,9 +62,29 @@ class CollectorTest(unittest.TestCase):
         reports = load_reports()
         self.assertEqual(deduplicate_reports(reports), deduplicate_reports(load_reports()))
 
-    def test_missing_key_raises(self):
-        with self.assertRaises(ValueError):
-            deduplicate_reports([{"Report ID": "1", "Report Version": "1"}])
+    def test_report_without_same_incident_id_is_its_own_group(self):
+        reports = [
+            {"Report ID": "1", "Report Version": "1", "Same Incident ID": "", "Make": "X"},
+            {"Report ID": "2", "Report Version": "1", "Make": "X"},
+            {"Report ID": "3", "Report Version": "1", "Same Incident ID": "A", "Make": "X"},
+        ]
+        result = deduplicate_reports(reports)
+        self.assertEqual(len(result), 3)
+        groups = {tuple(r["Report ID"] for r in g["reports"]): g for g in result}
+        self.assertEqual(groups[("1",)]["same_incident_id"], "")
+        self.assertEqual(groups[("2",)]["same_incident_id"], "")
+        self.assertEqual(groups[("3",)]["same_incident_id"], "A")
+        self.assertEqual(groups[("1",)]["reports"][0]["Same Incident ID"], "")
+        self.assertNotIn("Same Incident ID", groups[("2",)]["reports"][0])
+
+    def test_missing_report_id_or_version_raises(self):
+        for report in (
+            {"Report Version": "1", "Same Incident ID": "A"},
+            {"Report ID": "1", "Same Incident ID": "A"},
+            {"Report ID": "1", "Report Version": "", "Same Incident ID": "A"},
+        ):
+            with self.assertRaises(ValueError):
+                deduplicate_reports([report])
 
 
 if __name__ == "__main__":

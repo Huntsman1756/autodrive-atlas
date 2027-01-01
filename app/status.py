@@ -146,6 +146,7 @@ def build_status(
         "status": "alert" if alerts else "ok",
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "fresh_after_days": fresh_after_days,
+        "reports_without_same_incident_id": storage.count_reports_without_incident_id(conn),
         "sources": published,
         "alerts": alerts,
     }
