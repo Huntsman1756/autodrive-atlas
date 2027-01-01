@@ -15,6 +15,7 @@
         ],
         "status": "adopted",
         "summary": "Global technical regulation on automated driving systems adopted by UNECE WP.29 on 24 June 2026, alongside UN Regulation No. 185.",
+        "summary_es": "Reglamento técnico mundial sobre sistemas de conducción automatizada, adoptado por el WP.29 de la UNECE el 24 de junio de 2026 junto con el Reglamento n.º 185 de la ONU.",
         "effective_date": "2026-06-24"
       },
       "provenance": {
@@ -39,7 +40,8 @@
           "L4"
         ],
         "status": "in_force",
-        "summary": "EU type-approval rules for the fully automated driving systems of automated vehicles, alongside Regulation (EU) 2019/2144 on general vehicle safety."
+        "summary": "EU type-approval rules for the fully automated driving systems of automated vehicles, alongside Regulation (EU) 2019/2144 on general vehicle safety.",
+        "summary_es": "Normas de la UE para homologar los sistemas de conducción totalmente automatizada, junto con el Reglamento (UE) 2019/2144 de seguridad general de los vehículos."
       },
       "provenance": {
         "source_url": "https://eur-lex.europa.eu/eli/reg_impl/2022/1426/oj",
@@ -61,7 +63,8 @@
           "L4"
         ],
         "status": "in_force",
-        "summary": "German Verordnung (regulation) implementing the Level 4 framework of the Road Traffic Act (StVG § 1d) for driverless operation in defined operating areas, overseen by the KBA."
+        "summary": "German Verordnung (regulation) implementing the Level 4 framework of the Road Traffic Act (StVG § 1d) for driverless operation in defined operating areas, overseen by the KBA.",
+        "summary_es": "Reglamento alemán que desarrolla el nivel 4 de la ley de tráfico (StVG, art. 1d): circular sin conductor en zonas de operación definidas, bajo la supervisión de la KBA."
       },
       "provenance": {
         "source_url": "https://www.gesetze-im-internet.de/afgbv/index.html",
@@ -86,6 +89,7 @@
         ],
         "status": "framework",
         "summary": "UK framework for automated vehicles introducing the user-in-charge and no-user-in-charge concepts, authorisation and liability rules.",
+        "summary_es": "Ley marco británica de vehículos automatizados: define cuándo hay una persona a cargo y cuándo no, y regula la autorización y la responsabilidad.",
         "effective_date": "2024-05-20"
       },
       "provenance": {
@@ -110,7 +114,8 @@
           "L5"
         ],
         "status": "framework",
-        "summary": "Official GOV.UK list of vehicles listed as self-driving for use in Great Britain; it states that no self-driving vehicles are currently listed."
+        "summary": "Official GOV.UK list of vehicles listed as self-driving for use in Great Britain; it states that no self-driving vehicles are currently listed.",
+        "summary_es": "Lista oficial de vehículos que conducen solos y se pueden usar en Gran Bretaña. Hoy dice que no hay ninguno."
       },
       "provenance": {
         "source_url": "https://www.gov.uk/guidance/self-driving-vehicles-listed-for-use-in-great-britain",
@@ -133,7 +138,8 @@
           "L4"
         ],
         "status": "pilot",
-        "summary": "Spanish DGT framework for authorising autonomous vehicle tests and pre-homologation of automated vehicles."
+        "summary": "Spanish DGT framework for authorising autonomous vehicle tests and pre-homologation of automated vehicles.",
+        "summary_es": "Programa de la DGT para autorizar pruebas de vehículos autónomos y la prehomologación de vehículos automatizados."
       },
       "provenance": {
         "source_url": "https://www.dgt.es/muevete-con-seguridad/vehiculos-autonomos/",
@@ -156,7 +162,8 @@
           "L4"
         ],
         "status": "in_force",
-        "summary": "French decree setting the rules for circulation of automated transport systems on public roads."
+        "summary": "French decree setting the rules for circulation of automated transport systems on public roads.",
+        "summary_es": "Decreto francés con las reglas para que circulen sistemas de transporte automatizado por vías públicas."
       },
       "provenance": {
         "source_url": "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000043729532",
@@ -180,6 +187,7 @@
         ],
         "status": "in_force",
         "summary": "Japan's first Level 4 approval for a driverless vehicle under the Road Transport Vehicle Act, granted on 30 March 2023 for the Eiheiji, Fukui service.",
+        "summary_es": "Primera autorización japonesa de nivel 4 para un vehículo sin conductor, concedida el 30 de marzo de 2023 al servicio de Eiheiji (Fukui).",
         "effective_date": "2023-03-30"
       },
       "provenance": {
@@ -202,7 +210,8 @@
           "L4"
         ],
         "status": "in_force",
-        "summary": "National Police Agency overview of the Road Traffic Act amendment (Act No. 32 of 2022) creating the permit system for Level 4 specified autonomous operation without a driver, in force from April 2023."
+        "summary": "National Police Agency overview of the Road Traffic Act amendment (Act No. 32 of 2022) creating the permit system for Level 4 specified autonomous operation without a driver, in force from April 2023.",
+        "summary_es": "Reforma de la ley de tráfico japonesa (Ley 32 de 2022) que crea los permisos de nivel 4 para circular sin conductor, en vigor desde abril de 2023."
       },
       "provenance": {
         "source_url": "https://www.npa.go.jp/bureau/traffic/selfdriving/index.html",
@@ -226,6 +235,7 @@
         ],
         "status": "adopted",
         "summary": "Mandatory Chinese national standard GB 44721-2026 for L3/L4 automated driving systems, approved and published on 30 July 2026 and in force from 1 July 2027.",
+        "summary_es": "Norma nacional china obligatoria para sistemas de nivel 3 y 4, publicada el 30 de julio de 2026. Entra en vigor el 1 de julio de 2027.",
         "effective_date": "2027-07-01"
       },
       "provenance": {
@@ -249,6 +259,7 @@
         ],
         "status": "pilot",
         "summary": "South Korean MOLIT notice No. 2022-678 of 29 November 2022 designating and modifying autonomous driving pilot zones under Article 7 of the Autonomous Vehicle Act.",
+        "summary_es": "Aviso del ministerio surcoreano (MOLIT) n.º 2022-678, de 29 de noviembre de 2022, que designa y modifica las zonas piloto de conducción autónoma.",
         "effective_date": "2022-11-29"
       },
       "provenance": {
@@ -271,7 +282,8 @@
           "L4"
         ],
         "status": "pilot",
-        "summary": "Singapore LTA regulatory sandbox for autonomous vehicles, traffic rules for AVs and the CETRAN evaluation framework."
+        "summary": "Singapore LTA regulatory sandbox for autonomous vehicles, traffic rules for AVs and the CETRAN evaluation framework.",
+        "summary_es": "Entorno de pruebas regulado por la LTA de Singapur, con reglas de tráfico para vehículos autónomos y la evaluación de CETRAN."
       },
       "provenance": {
         "source_url": "https://www.lta.gov.sg/content/ltagov/en/industry_innovations/technologies/autonomous_vehicles.html",
@@ -296,7 +308,8 @@
           "L5"
         ],
         "status": "in_force",
-        "summary": "US federal standing general order requiring manufacturers and operators to report ADS and ADAS crash incidents to NHTSA."
+        "summary": "US federal standing general order requiring manufacturers and operators to report ADS and ADAS crash incidents to NHTSA.",
+        "summary_es": "Orden federal que obliga a fabricantes y operadores a comunicar a la NHTSA los accidentes con conducción automatizada o asistida."
       },
       "provenance": {
         "source_url": "https://static.nhtsa.gov/odi/ffdd/sgo-2021-01/SGO-2021-01_Incident_Reports_ADS.csv",
@@ -319,7 +332,8 @@
           "L4"
         ],
         "status": "in_force",
-        "summary": "California DMV autonomous vehicle testing and deployment permits, annual disengagement reports and collision reports."
+        "summary": "California DMV autonomous vehicle testing and deployment permits, annual disengagement reports and collision reports.",
+        "summary_es": "Permisos de California para probar y poner en servicio vehículos autónomos, con informes anuales de desconexiones y de colisiones."
       },
       "provenance": {
         "source_url": "https://www.dmv.ca.gov/portal/vehicle-industry-services/autonomous-vehicles/",
@@ -341,7 +355,8 @@
           "L4"
         ],
         "status": "in_force",
-        "summary": "California PUC programme and quarterly reporting for commercial autonomous vehicle passenger services."
+        "summary": "California PUC programme and quarterly reporting for commercial autonomous vehicle passenger services.",
+        "summary_es": "Programa de California para los servicios comerciales de pasajeros en vehículos autónomos, con informes trimestrales."
       },
       "provenance": {
         "source_url": "https://www.cpuc.ca.gov/regulatory-services/licensing/transportation-licensing-and-analysis-branch/autonomous-vehicle-programs/quarterly-reporting",
