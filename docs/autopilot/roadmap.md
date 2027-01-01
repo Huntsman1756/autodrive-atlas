@@ -1,5 +1,18 @@
 # Roadmap — Observatorio de Conducción Autónoma (`autodrive.h1756.es`)
 
+## Ahora (01/01/2027)
+
+Antes de proponer, comprueba la orden o la página de verdad: si ya funciona, no es una tarea.
+
+**Ya hecho, no proponerlo:** Fases 1 a 3 enteras: modelo con procedencia, recolector de la NHTSA, catálogo normativo, `/estado.json`, `/compartir.json`, Docker, despliegue, páginas en español e inglés, mapa, calendario y comparador.
+
+**Lo siguiente, por orden:**
+
+1. Ficha de cada país con su norma, su fecha y qué cambia para quien conduce (#11).
+2. Accidentes: evolución por mes, separando conducción automatizada (ADS) y asistida (ADAS), con gráfico y descarga CSV.
+3. Normas nuevas de otros países de la UE, cada una con su documento oficial.
+4. Aviso cuando cambie el documento oficial de una norma ya publicada.
+
 Plan completo de Fases 0 a 7 según `templates/plan-proyecto.md`.
 
 | Fase | Qué se construye | Etiqueta | Quién |
