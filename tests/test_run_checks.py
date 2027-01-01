@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "ci" / "run-checks.sh"
-STEPS = ["lint", "tipos", "tests", "build", "datos"]
+STEPS = ["lint", "tipos", "tests", "build", "datos", "despliegue"]
 
 
 class RunChecksTest(unittest.TestCase):

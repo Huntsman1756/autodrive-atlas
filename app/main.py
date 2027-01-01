@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app import collector, share, status, storage, web
 from app.provenance import Provenance, SourcedRecord
@@ -30,6 +30,12 @@ def get_conn():
 
 
 app.include_router(web.build_router(get_conn))
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """The site lives under /es/ and /en/; the bare domain goes to Spanish."""
+    return RedirectResponse("/es/", status_code=302)
 
 
 @app.get("/health")

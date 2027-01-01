@@ -1,0 +1,66 @@
+# Despliegue de autodrive: lo lanza h1756-deploy cuando `main` está en verde.
+# Los secretos irían en el .env del servidor, nunca aquí.
+name: autodrive
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: Dockerfile
+  image: autodrive-web:${RELEASE:?}
+  restart: unless-stopped
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+  tmpfs:
+    - /tmp
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - datos:/datos
+
+services:
+  web:
+    <<: *app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks: [coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      # Solo lectura desde internet: POST /api/v1/records no pide credenciales.
+      - traefik.http.routers.autodrive-https.rule=Host(`autodrive.h1756.es`) && (Method(`GET`) || Method(`HEAD`))
+      - traefik.http.routers.autodrive-https.entrypoints=https
+      - traefik.http.routers.autodrive-https.tls=true
+      - traefik.http.routers.autodrive-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.autodrive-https.service=autodrive
+      - traefik.http.routers.autodrive-https.middlewares=autodrive-noindex
+      # Oculta a buscadores hasta el lanzamiento (Fase 6, #13): entonces se quita.
+      - traefik.http.middlewares.autodrive-noindex.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow
+      - traefik.http.routers.autodrive-http.rule=Host(`autodrive.h1756.es`)
+      - traefik.http.routers.autodrive-http.entrypoints=http
+      - traefik.http.routers.autodrive-http.service=autodrive
+      - traefik.http.routers.autodrive-http.middlewares=autodrive-redirect
+      - traefik.http.middlewares.autodrive-redirect.redirectscheme.scheme=https
+      - traefik.http.middlewares.autodrive-redirect.redirectscheme.permanent=true
+      - traefik.http.services.autodrive.loadbalancer.server.port=8080
+
+  recolector:
+    # Informes oficiales de NHTSA una vez al día; si fallan, reintenta a la hora.
+    <<: *app
+    command: ["sh", "-c", "while true; do if python -m app.main; then sleep 86400; else sleep 3600; fi; done"]
+    networks: [default]
+
+volumes:
+  datos:
+
+networks:
+  default:
+  coolify:
+    external: true
