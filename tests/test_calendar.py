@@ -173,6 +173,20 @@ class CalendarRoutesTest(unittest.TestCase):
         self.assertIn("sin confirmar", es)
         self.assertIn("unconfirmed", en)
 
+    def test_calendar_styles_come_from_shared_stylesheet(self):
+        from app import marco
+
+        link = f'<link rel="stylesheet" href="{marco.STYLESHEET}">'
+        for path in ("/es/2027/", "/en/2027/"):
+            html = self.client.get(path).text
+            self.assertIn(link, html, path)
+            self.assertNotIn("<style", html, path)
+        css = self.client.get(marco.STYLESHEET)
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("text/css", css.headers["content-type"])
+        for token in (".table-wrap", ".stack .cell-label", "@media (max-width: 760px)"):
+            self.assertIn(token, css.text, token)
+
     def test_english_calendar_route(self):
         hitos = cargar_calendario(DEFAULT_CALENDAR_PATH)
         titles = [hito.titulo_en for hito in hitos]
