@@ -123,7 +123,6 @@ HOME_FICHA_ISO = {"UK": "GB", "US-CA": "US"}
 TEXT = {
     "es": {
         "home_title": "¿Puede conducir solo un coche hoy en mi país?",
-        "status_title": "Estado de las fuentes — AutoDrive Atlas",
         "comparador_title": "Coche particular vs. Robotaxi vs. Transporte público",
         "map_title": "Mapa del robotaxi y de la conducción autónoma por país",
         "map_country": "País",
@@ -146,6 +145,14 @@ TEXT = {
         "unconfirmed": "sin confirmar",
         "calendar_title": "Calendario regulatorio 2027",
         "calendar_status": {"confirmado": "confirmado", "previsto": "previsto"},
+        "calendar_regions": {
+            "China": "China",
+            "Reino Unido": "Reino Unido",
+            "UNECE": "UNECE",
+            "Unión Europea y España": "Unión Europea y España",
+            "Japón": "Japón",
+            "Estados Unidos": "Estados Unidos",
+        },
         "calendar_source": "Fuente",
         "calendar_date": "Fecha",
         "accidents_title": "Accidentes de conducción asistida (ADAS) y conducción autónoma (ADS)",
@@ -246,16 +253,9 @@ TEXT = {
         "home_monthly_link": "Ver el dato del mes para compartir",
         "monthly_empty": "Sin cifra del mes disponible.",
         "version": "Versión",
-        "overall": "Estado general",
-        "updated": "Actualizado",
-        "source": "Fuente",
-        "last_verification": "Última verificación",
-        "state": "Estado",
-        "states": status.STATE_LABELS,
     },
     "en": {
         "home_title": "Can a car drive itself in my country today?",
-        "status_title": "Source status — AutoDrive Atlas",
         "comparador_title": "Private car vs. robotaxi vs. public transport",
         "map_title": "Robotaxi and self-driving map by country",
         "map_country": "Country",
@@ -278,6 +278,14 @@ TEXT = {
         "unconfirmed": "unconfirmed",
         "calendar_title": "2027 regulatory calendar",
         "calendar_status": {"confirmado": "confirmed", "previsto": "expected"},
+        "calendar_regions": {
+            "China": "China",
+            "Reino Unido": "United Kingdom",
+            "UNECE": "UNECE",
+            "Unión Europea y España": "European Union and Spain",
+            "Japón": "Japan",
+            "Estados Unidos": "United States",
+        },
         "calendar_source": "Source",
         "calendar_date": "Date",
         "accidents_title": "Crashes involving assisted driving (ADAS) and autonomous driving (ADS)",
@@ -378,17 +386,6 @@ TEXT = {
         "home_monthly_link": "See the shareable monthly figure",
         "monthly_empty": "No monthly figure available.",
         "version": "Version",
-        "overall": "Overall status",
-        "updated": "Updated",
-        "source": "Source",
-        "last_verification": "Last verification",
-        "state": "State",
-        "states": {
-            "ok": "ok",
-            "stale": "stale freshness",
-            "down": "source down",
-            "unknown": "unchecked",
-        },
     },
 }
 # Vanilla JS, no dependencies: it only reads the data-* attributes already in the SVG.
@@ -726,10 +723,11 @@ def _entry_matches(entry: Any, lang: str, text: dict[str, Any], query: str) -> b
 
 def _entry_item(entry: Any, lang: str, text: dict[str, Any], seal_prefix: str = "seal-home-") -> str:
     summary = (lang == "es" and entry.payload.summary_es) or entry.payload.summary
+    authority = status.authority_label(entry.provenance.authority, lang)
     if entry.provenance.verificado:
         source_html = " " + _verified_seal(
             f"{seal_prefix}{entry.payload.id}",
-            entry.provenance.authority,
+            authority,
             entry.provenance.verified_at,
             entry.provenance.source_url,
             text,
@@ -737,7 +735,7 @@ def _entry_item(entry: Any, lang: str, text: dict[str, Any], seal_prefix: str = 
     else:
         source_html = (
             f'<a class="fresh" href="{escape(entry.provenance.source_url)}">'
-            f"{escape(text['home_source'])}: <strong>{escape(entry.provenance.authority)}</strong>"
+            f"{escape(text['home_source'])}: <strong>{escape(authority)}</strong>"
             f" · {escape(text['home_updated'])} "
             f'<time datetime="{escape(entry.provenance.verified_at)}">'
             f"{escape(_iso_date(entry.provenance.verified_at))}</time></a>"
@@ -829,25 +827,6 @@ def render_home(
         easy_read=easy_read,
     )
 
-def render_status(payload: dict[str, Any], lang: str = "es") -> str:
-    text = TEXT[lang]
-    rows = "".join(
-        "<tr>"
-        f"<td>{escape(source['name'])}</td>"
-        f"<td>{escape(source['last_verified_at'] or '—')}</td>"
-        f"<td>{escape(text['states'][source['state']])}</td>"
-        "</tr>"
-        for source in payload["sources"]
-    )
-    body = (
-        f"<p>{text['overall']}: <strong>{escape(payload['status'])}</strong> · "
-        f"{text['updated']}: {escape(payload['generated_at'])}</p>\n"
-        f"<table>\n<thead><tr><th>{text['source']}</th><th>{text['last_verification']}</th>"
-        f"<th>{text['state']}</th></tr></thead>\n"
-        f"<tbody>{rows}</tbody>\n</table>"
-    )
-    return render_page(title=text["status_title"], body=body, lang=lang, paths=page_paths("status"))
-
 
 def _calendar_events(hitos: tuple[HitoCalendario, ...], lang: str) -> list[dict[str, object]]:
     events = []
@@ -879,7 +858,7 @@ def render_calendar(hitos: tuple[HitoCalendario, ...], lang: str = "es") -> str:
         f"<strong>{escape(hito.titulo if lang == 'es' else hito.titulo_en)}</strong>: "
         f"{escape(hito.resumen_es if lang == 'es' else hito.resumen_en)}</td>"
         f'<td><span class="cell-label">{escape(text["calendar_region"])}</span>'
-        f"{escape(hito.region)}</td>"
+        f'{escape(text["calendar_regions"].get(hito.region, hito.region))}</td>'
         f'<td><span class="cell-label">{escape(text["calendar_estado"])}</span>'
         f"{escape(text['calendar_status'][hito.estado])}"
         + ("" if hito.verificado else f" · {escape(text['unconfirmed'])}")
@@ -1026,8 +1005,11 @@ def render_map(
                 else ROBOTAXI_LABEL[lang][pais.robotaxi_comercial]
             )
         )
-        organismo = MAPA_ORGANISMS.get(
-            pais.iso, urlparse(pais.fuente_oficial).netloc or pais.fuente_oficial
+        organismo = status.authority_label(
+            MAPA_ORGANISMS.get(
+                pais.iso, urlparse(pais.fuente_oficial).netloc or pais.fuente_oficial
+            ),
+            lang,
         )
         sello = _verified_seal(
             f"seal-map-{pais.iso}", organismo, verified_at, pais.fuente_oficial, text
@@ -1713,11 +1695,11 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
 
     @router.get(status_paths["es"], response_class=HTMLResponse)
     def estado(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
-        return HTMLResponse(render_status(status.build_status(conn), lang="es"))
+        return HTMLResponse(status.render_status(status.build_status(conn), lang="es"))
 
     @router.get(status_paths["en"], response_class=HTMLResponse)
     def estado_en(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
-        return HTMLResponse(render_status(status.build_status(conn), lang="en"))
+        return HTMLResponse(status.render_status(status.build_status(conn), lang="en"))
 
     calendar_paths = page_paths("calendar")
 

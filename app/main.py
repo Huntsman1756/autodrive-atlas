@@ -9,11 +9,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import collector, share, status, storage, web
+from app import collector, marco, share, status, storage, web
 from app.provenance import Provenance, SourcedRecord
 
 DB_PATH = os.environ.get("AUTODRIVE_DB", "data/autodrive.db")
@@ -33,6 +34,31 @@ def get_conn():
 
 app.include_router(web.build_router(get_conn))
 app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")
+
+
+def _error_lang(path: str) -> str:
+    return "en" if path == "/en" or path.startswith("/en/") else "es"
+
+
+def _wants_json(path: str) -> bool:
+    return path.startswith("/api/") or path.endswith(".json")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException) -> Response:
+    """Error pages (404 and the rest) carry the shared header, menu and footer."""
+    if _wants_json(request.url.path):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    page = marco.render_error(exc.status_code, _error_lang(request.url.path))
+    return HTMLResponse(page, status_code=exc.status_code)
+
+
+@app.exception_handler(Exception)
+async def server_error(request: Request, exc: Exception) -> Response:
+    if _wants_json(request.url.path):
+        return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+    page = marco.render_error(500, _error_lang(request.url.path))
+    return HTMLResponse(page, status_code=500)
 
 
 @app.get("/", include_in_schema=False)

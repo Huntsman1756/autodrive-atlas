@@ -1,3 +1,6 @@
+import asyncio
+import csv
+import io
 import json
 import re
 import tempfile
@@ -8,7 +11,9 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
+import httpx
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 
 from app import main, share, storage, web
 from app.calendar import DEFAULT_CALENDAR_PATH, cargar_calendario
@@ -706,6 +711,7 @@ class WebSpanishPagesTest(unittest.TestCase):
             "/es/preguntas/",
             "/es/glosario/",
             "/es/europa/espana/",
+            "/es/estado/",
         )
         pages = {path: with_css(self.client.get(path).text) for path in paths}
         pw = sync_playwright().start()
@@ -995,6 +1001,162 @@ class AccidentsAndLiabilityTest(unittest.TestCase):
             self.assertIsNotNone(row, path)
             self.assertIn(party, row.group(0))
             self.assertIn("https://", row.group(0))
+
+
+def _ui_texts(table):
+    """Every UI string of a translation table, flattened."""
+    out: list[str] = []
+    if isinstance(table, str):
+        out.append(table)
+    elif isinstance(table, dict):
+        for value in table.values():
+            out.extend(_ui_texts(value))
+    elif isinstance(table, (list, tuple)):
+        for value in table:
+            out.extend(_ui_texts(value))
+    return out
+
+
+def _only_in(lang: str, other: str) -> set[str]:
+    """UI strings of `lang` that no page in `other` may show."""
+    from app import marco, status
+
+    tables = (web.TEXT, marco.TEXT, status.TEXT, status.STATE_LABELS, status.OVERALL_LABELS)
+    mine = {text for table in tables for text in _ui_texts(table[lang])}
+    theirs = {text for table in tables for text in _ui_texts(table[other])}
+    mine |= {text for labels in status.AUTHORITY_LABELS[lang].values() for text in [labels]}
+    return {
+        text.strip()
+        for text in mine - theirs
+        if len(text.strip()) > 3 and re.search(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", text)
+    }
+
+
+def _visible(html: str) -> str:
+    html = re.sub(r"<script.*?</script>", " ", html, flags=re.S)
+    html = re.sub(r"<style.*?</style>", " ", html, flags=re.S)
+    html = re.sub(r"<[^>]+>", " ", html)
+    return re.sub(r"\s+", " ", unescape(html))
+
+
+class MigratedPagesTest(unittest.TestCase):
+    """Estado, Compartir and the error pages: shared frame and no mixed languages."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = str(Path(tmp.name) / "migrated.sqlite")
+        self.conn = storage.connect(db_path)
+        self.addCleanup(self.conn.close)
+
+        def override_conn():
+            conn = storage.connect(db_path)
+            try:
+                yield conn
+            finally:
+                conn.close()
+
+        main.app.dependency_overrides[main.get_conn] = override_conn
+        self.client = TestClient(main.app)
+        self.client.__enter__()
+        self.addCleanup(self.client.__exit__, None, None, None)
+        self.addCleanup(main.app.dependency_overrides.clear)
+        reports = json.loads((ROOT / "tests" / "fixtures" / "share_month.json").read_text())["reports"]
+        fields = list(dict.fromkeys(key for report in reports for key in report))
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(reports)
+        body = buffer.getvalue().encode("utf-8")
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+        with httpx.Client(transport=transport) as client:
+            main.update_accidents(self.conn, client=client, urls=main.collector.NHTSA_SGO_URLS)
+
+    def test_estado_compartir_and_error_pages_carry_the_frame_in_both_languages(self):
+        pages = {
+            "/es/estado/": ("es", '<a href="/es/estado/" aria-current="page">'),
+            "/en/estado/": ("en", '<a href="/en/estado/" aria-current="page">'),
+            "/estado": ("es", None),
+            "/compartir/": ("es", None),
+        }
+        for path, (lang, current) in pages.items():
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.text
+            self.assertIn(f'<html lang="{lang}">', html, path)
+            self.assertIn('<header class="cab">', html, path)
+            self.assertIn('<nav class="menu"', html, path)
+            self.assertIn('<details class="movil"><summary>', html, path)
+            self.assertIn('<footer class="pie">', html, path)
+            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+            self.assertNotIn("<style", html, path)
+            if current:
+                self.assertIn(current, html, path)
+
+    def test_error_pages_carry_the_frame_in_both_languages(self):
+        for path, lang, heading in (
+            ("/es/no-existe/", "es", "Página no encontrada"),
+            ("/en/does-not-exist/", "en", "Page not found"),
+            ("/es/europa/atlantida/", "es", "Página no encontrada"),
+            ("/en/asia/narnia/", "en", "Page not found"),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 404, path)
+            html = response.text
+            self.assertIn(f'<html lang="{lang}">', html, path)
+            self.assertIn(f"<h1>{heading}</h1>", html, path)
+            self.assertIn('<header class="cab">', html, path)
+            self.assertIn('<nav class="menu"', html, path)
+            self.assertIn('<footer class="pie">', html, path)
+            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+
+    def test_method_and_server_errors_use_the_same_frame(self):
+        response = self.client.post("/es/")
+        self.assertEqual(response.status_code, 405)
+        self.assertIn('<header class="cab">', response.text)
+        self.assertIn('<footer class="pie">', response.text)
+        request = Request(
+            {
+                "type": "http",
+                "scheme": "http",
+                "server": ("testserver", 80),
+                "path": "/en/estado/",
+                "method": "GET",
+                "headers": [],
+                "query_string": b"",
+            }
+        )
+        page = asyncio.run(main.server_error(request, RuntimeError("boom")))
+        self.assertEqual(page.status_code, 500)
+        body = page.body.decode("utf-8")
+        self.assertIn('<html lang="en">', body)
+        self.assertIn("The page could not be loaded", body)
+        self.assertIn('<footer class="pie">', body)
+
+    def test_json_endpoints_keep_answering_json_errors(self):
+        response = self.client.get("/compartir.json")
+        self.assertEqual(response.status_code, 200)
+        response = self.client.get("/api/v1/nope.json")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("application/json", response.headers["content-type"])
+
+    def test_migrated_pages_have_no_text_from_the_other_language(self):
+        en_words = _only_in("en", "es")
+        es_words = _only_in("es", "en")
+        for path, other, words in (
+            ("/es/estado/", "en", en_words),
+            ("/estado", "en", en_words),
+            ("/compartir/", "en", en_words),
+            ("/es/no-existe/", "en", en_words),
+            ("/en/estado/", "es", es_words),
+            ("/en/does-not-exist/", "es", es_words),
+        ):
+            text = _visible(self.client.get(path).text)
+            leaked = [
+                word for word in words
+                if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text)
+            ]
+            self.assertEqual(leaked, [], path)
 
 
 if __name__ == "__main__":

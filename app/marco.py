@@ -79,6 +79,23 @@ TEXT = {
     },
 }
 
+ERRORS: dict[str, dict[str, str]] = {
+    "es": {
+        "home": "Ir a la portada",
+        "404_title": "Página no encontrada",
+        "404_text": "No existe esta dirección. Comprueba el enlace o vuelve a la portada.",
+        "500_title": "No se pudo cargar la página",
+        "500_text": "Ha fallado algo en el servidor. Prueba otra vez en unos minutos.",
+    },
+    "en": {
+        "home": "Go to the home page",
+        "404_title": "Page not found",
+        "404_text": "This address does not exist. Check the link or go back to the home page.",
+        "500_title": "The page could not be loaded",
+        "500_text": "Something went wrong on the server. Try again in a few minutes.",
+    },
+}
+
 LOGO = (
     '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">'
     '<path d="M9 2h12l7 26H2z" fill="#4a525c"/>'
@@ -103,7 +120,9 @@ def _language_link(other_path: str, text: dict[str, str]) -> str:
     )
 
 
-def _header(lang: str, current: str, other_path: str, text: dict[str, str]) -> str:
+def _header(
+    lang: str, current: str, other_path: str, page_path: str, text: dict[str, str]
+) -> str:
     main_items = "".join(
         _menu_link(key, label, lang, current) for key, label in text["menu"]
     )
@@ -115,6 +134,9 @@ def _header(lang: str, current: str, other_path: str, text: dict[str, str]) -> s
         f"<li>{_menu_link(key, label, lang, current)}</li>"
         for key, label in text["menu"] + text["more_menu"]
     )
+    # A page with a single URL for both languages has no other version to link to.
+    switch = "" if other_path == page_path else _language_link(other_path, text)
+    mobile_switch = f"<li>{switch}</li>" if switch else ""
     return (
         f'<header class="cab"><div class="ancho">\n'
         f'  <a class="marca" href="{escape(PAGES["home"][lang])}">{LOGO}AutoDrive Atlas</a>\n'
@@ -122,23 +144,24 @@ def _header(lang: str, current: str, other_path: str, text: dict[str, str]) -> s
         f"{main_items}"
         f'<details class="mas"><summary>{escape(text["more"])}</summary>'
         f"<ul>{more_items}</ul></details>"
-        f"{_language_link(other_path, text)}</nav>\n"
+        f"{switch}</nav>\n"
         f'  <details class="movil"><summary>{escape(text["menu_button"])}</summary>'
-        f"<ul>{mobile_items}"
-        f"<li>{_language_link(other_path, text)}</li></ul></details>\n"
+        f"<ul>{mobile_items}{mobile_switch}</ul></details>\n"
         "</div></header>"
     )
 
 
-def _footer(lang: str, page_path: str, easy_read: bool, text: dict[str, str]) -> str:
+def _footer(
+    lang: str, page_path: str, easy_read: bool, text: dict[str, str], current: str
+) -> str:
     toggle_href = f"{page_path}?lectura-facil={'0' if easy_read else '1'}"
     easy_label = text["easy_read_exit"] if easy_read else text["easy_read"]
     items = "".join(
-        f"<li>{_link(PAGES[key][lang] if key in PAGES else key, label)}</li>"
+        f"<li>{_link(PAGES[key][lang] if key in PAGES else key, label, current == key)}</li>"
         for key, label in text["footer_links"]
     )
     easy = f"<li>{_link(toggle_href, easy_label)}</li>"
-    legal = f"<li>{_link(PAGES['legal'][lang], text['legal'])}</li>"
+    legal = f"<li>{_link(PAGES['legal'][lang], text['legal'], current == 'legal')}</li>"
     return (
         '<footer class="pie"><div class="ancho">\n'
         f"  <ul>{items}{easy}{legal}</ul>\n"
@@ -156,6 +179,7 @@ def render_marco(
     paths: dict[str, str] | None = None,
     easy_read: bool = False,
     extra_head: str = "",
+    heading: str | None = None,
 ) -> str:
     """Full HTML page with the shared header, menu and footer around `body`."""
     text = TEXT[lang]
@@ -171,8 +195,27 @@ def render_marco(
         f"<title>{escape(title)}</title>\n"
         f'<link rel="stylesheet" href="{STYLESHEET}">\n'
         f"{extra_head}</head>\n<body>\n"
-        f"{_header(lang, current, other_path, text)}\n"
-        f'<main class="ancho">\n<h1>{escape(title)}</h1>\n{body}\n</main>\n'
-        f"{_footer(lang, page_path, easy_read, text)}\n"
+        f"{_header(lang, current, other_path, page_path, text)}\n"
+        f'<main class="ancho">\n<h1>{escape(heading or title)}</h1>\n{body}\n</main>\n'
+        f"{_footer(lang, page_path, easy_read, text, current)}\n"
         "</body>\n</html>\n"
+    )
+
+
+def render_error(code: int = 404, lang: str = "es") -> str:
+    """Error page (404 and the rest) with the shared header, menu and footer."""
+    text = ERRORS[lang]
+    kind = "404" if code == 404 else "500"
+    heading, message = text[f"{kind}_title"], text[f"{kind}_text"]
+    body = (
+        f"<p>{escape(message)}</p>\n"
+        f'<p><a href="{escape(PAGES["home"][lang])}">{escape(text["home"])}</a></p>'
+    )
+    return render_marco(
+        f"{heading} — AutoDrive Atlas",
+        "",
+        body,
+        lang=lang,
+        paths=PAGES["home"],
+        heading=heading,
     )

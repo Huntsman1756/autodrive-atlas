@@ -145,6 +145,58 @@ class MarcoFooterTest(unittest.TestCase):
         html = render("es", current="map", easy_read=True)
         self.assertIn('<a href="/es/mapa/?lectura-facil=0">Salir de lectura fácil</a>', html)
 
+    def test_footer_marks_the_current_page(self):
+        html = render("es", current="status")
+        self.assertIn('<a href="/es/estado/" aria-current="page">Estado de las fuentes</a>', html)
+        self.assertNotIn('/es/legal/" aria-current', html)
+        html = render("en", current="status")
+        self.assertIn('<a href="/en/estado/" aria-current="page">Source status</a>', html)
+        html = render("es", current="legal")
+        self.assertIn('<a href="/es/legal/" aria-current="page">Aviso legal</a>', html)
+
+    def test_single_url_page_has_no_language_switch(self):
+        paths = {"es": "/compartir/", "en": "/compartir/"}
+        html = render("es", current="", paths=paths)
+        self.assertNotIn('lang="en"', html)
+        self.assertIsNone(whole_word("English", visible_text(html)))
+
+    def test_heading_can_differ_from_the_title(self):
+        html = marco.render_marco(
+            "Estado de las fuentes — AutoDrive Atlas",
+            "",
+            "<p>Contenido</p>",
+            heading="Estado de las fuentes",
+        )
+        self.assertIn("<title>Estado de las fuentes — AutoDrive Atlas</title>", html)
+        self.assertIn("<h1>Estado de las fuentes</h1>", html)
+
+
+class MarcoErrorTest(unittest.TestCase):
+    def test_error_pages_use_the_shared_frame_in_both_languages(self):
+        for lang, heading in (("es", "Página no encontrada"), ("en", "Page not found")):
+            html = marco.render_error(404, lang)
+            self.assertIn(f'<html lang="{lang}">', html)
+            self.assertIn(f"<h1>{heading}</h1>", html)
+            self.assertIn('<header class="cab">', html)
+            self.assertIn('<nav class="menu"', html)
+            self.assertIn('<footer class="pie">', html)
+            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html)
+            self.assertNotIn("aria-current", html)
+
+    def test_other_errors_show_a_generic_message(self):
+        self.assertIn("No se pudo cargar la página", marco.render_error(500, "es"))
+        self.assertIn("The page could not be loaded", marco.render_error(500, "en"))
+        self.assertIn("The page could not be loaded", marco.render_error(503, "en"))
+
+    def test_error_page_has_no_words_of_the_other_language(self):
+        es_text, en_text = visible_text(marco.render_error(404, "es")), visible_text(
+            marco.render_error(404, "en")
+        )
+        for word in EN_WORDS:
+            self.assertIsNone(whole_word(word, es_text), word)
+        for word in ES_WORDS:
+            self.assertIsNone(whole_word(word, en_text), word)
+
 
 class MarcoLanguageTest(unittest.TestCase):
     def test_spanish_page_has_no_english_frame_text(self):
