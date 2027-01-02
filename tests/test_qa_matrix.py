@@ -8,6 +8,7 @@ Chromium runs locally; firefox and webkit run in CI (CI=1 or QA_ALL_BROWSERS=1).
 import itertools
 import os
 import re
+import shutil
 import tempfile
 import threading
 import unittest
@@ -85,6 +86,10 @@ class _StaticSite:
             target = root / PAGES[key][lang].strip("/") / "index.html"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(html, encoding="utf-8")
+        shutil.copytree(
+            Path(__file__).resolve().parent.parent / "app" / "static",
+            root / "static",
+        )
         handler = partial(_QuietHandler, directory=str(root))
         self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         self.base_url = f"http://127.0.0.1:{self._httpd.server_address[1]}"
@@ -185,11 +190,18 @@ class QaMatrixTest(unittest.TestCase):
         self._goto(page, "home", lang)
         self._check_page(page, "home", lang, scheme, label)
         # Navigation menu: every link is visible and clicking one loads the map.
-        links = page.locator("header > nav:not(.lang-switch) a")
+        mobile = page.locator(".movil").is_visible()
+        if mobile:
+            page.click(".movil > summary")
+            links = page.locator(".movil ul a")
+            map_link = f'.movil ul a[href="{PAGES["map"][lang]}"]'
+        else:
+            links = page.locator(".menu > a")
+            map_link = f'.menu > a[href="{PAGES["map"][lang]}"]'
         self.assertGreaterEqual(links.count(), 5, label)
         for index in range(links.count()):
             self.assertTrue(links.nth(index).is_visible(), f"{label} nav link {index}")
-        page.click(f'header > nav:not(.lang-switch) a[href="{PAGES["map"][lang]}"]')
+        page.click(map_link)
         page.wait_for_load_state("load")
         self.assertEqual(urlparse(page.url).path, PAGES["map"][lang], label)
         self.assertEqual(page.title(), web.TEXT[lang]["map_title"], label)
