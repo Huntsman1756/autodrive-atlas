@@ -102,6 +102,39 @@ class EvolucionMensualTest(unittest.TestCase):
             sum(int(line.split(",")[2]) for line in csv_lines[1:]), self._totals(full)["ADS"]
         )
 
+    def test_level_filter_hides_other_level_in_table_and_chart_es_and_en(self):
+        cases = (
+            ("/es/accidentes/", "/es/accidentes/?nivel=ads", "Conducción asistida (ADAS)", "Conducción autónoma (ADS)", "var(--cat-1)", "var(--cat-2)"),
+            ("/es/accidentes/", "/es/accidentes/?nivel=adas", "Conducción asistida (ADAS)", "Conducción autónoma (ADS)", "var(--cat-2)", "var(--cat-1)"),
+            ("/en/accidents/", "/en/accidents/?nivel=ads", "Assisted driving (ADAS)", "Autonomous driving (ADS)", "var(--cat-1)", "var(--cat-2)"),
+            ("/en/accidents/", "/en/accidents/?nivel=adas", "Assisted driving (ADAS)", "Autonomous driving (ADS)", "var(--cat-2)", "var(--cat-1)"),
+        )
+        for full_path, filtered_path, adas_label, ads_label, hidden_fill, shown_fill in cases:
+            with self.subTest(path=filtered_path):
+                full = self.client.get(full_path)
+                filtered = self.client.get(filtered_path)
+                self.assertEqual(filtered.status_code, 200)
+                self.assertEqual(full.text.count("<rect "), 4)
+                self.assertEqual(filtered.text.count("<rect "), 2)
+                self.assertIn(f'<g fill="{shown_fill}">', filtered.text)
+                self.assertNotIn(f'<g fill="{hidden_fill}">', filtered.text)
+                hidden_label = adas_label if hidden_fill == "var(--cat-1)" else ads_label
+                shown_label = ads_label if hidden_fill == "var(--cat-1)" else adas_label
+                self.assertIn(f'<th scope="col">{shown_label}</th>', filtered.text)
+                self.assertNotIn(f'<th scope="col">{hidden_label}</th>', filtered.text)
+                self.assertIn(f"<title>{shown_label}</title>", filtered.text)
+                self.assertNotIn(f"<title>{hidden_label}</title>", filtered.text)
+
+    def test_csv_level_filter_keeps_only_requested_level_rows(self):
+        for level in ("ads", "adas"):
+            with self.subTest(level=level):
+                response = self.client.get(f"/data/accidentes.csv?nivel={level}")
+                self.assertEqual(response.status_code, 200)
+                lines = response.text.strip().splitlines()
+                self.assertEqual(lines[0], "mes,nivel,incidentes")
+                self.assertTrue(lines[1:])
+                self.assertTrue(all(line.split(",")[1] == level.upper() for line in lines[1:]))
+
     def test_accidents_page_responds_under_1_5_seconds(self):
         start = time.perf_counter()
         response = self.client.get("/es/accidentes/")
