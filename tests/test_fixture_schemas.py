@@ -26,9 +26,11 @@ REPORT_COLUMNS = frozenset(
         "Report Version",
         "Same Incident ID",
         "Incident Date",
+        "Report Month",
+        "Report Submission Date",
+        "Automation System Engaged?",
         "Make",
         "Model",
-        "Automation Level",
         "Final Report",
     }
 )

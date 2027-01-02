@@ -86,6 +86,26 @@ class BuildStatusTest(unittest.TestCase):
         self.assertEqual(source_of(payload, ADS_URL)["days_since_verified"], 3)
         self.assertEqual(payload["alerts"], [])
 
+    def test_empty_accident_total_with_stored_reports_is_an_alert(self):
+        storage.save_report(
+            self.conn,
+            {
+                "kind": storage.REPORT_KIND,
+                "payload": {"Report ID": "1", "Report Version": "1", "Same Incident ID": "INC-1"},
+                "provenance": {
+                    "source_url": ADS_URL,
+                    "authority": "NHTSA",
+                    "verified_at": FRESH,
+                    "license": "public-domain",
+                    "evidence_hash": "0" * 64,
+                },
+            },
+        )
+        payload = self.build()
+        self.assertEqual(payload["status"], "alert")
+        alert = next(a for a in payload["alerts"] if a["type"] == "empty")
+        self.assertIn("accidentes", alert["detail"])
+
     def test_status_page_is_server_rendered_html_without_javascript(self):
         html = status.render_html(self.build())
         self.assertIn("<!doctype html>", html.lower())

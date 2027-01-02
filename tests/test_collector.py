@@ -39,13 +39,15 @@ class CollectorTest(unittest.TestCase):
         reports = load_reports()
         incident = next(g for g in deduplicate_reports(reports) if g["same_incident_id"] == "INC-900")
         self.assertEqual([r["Report ID"] for r in incident["reports"]], ["10001", "10002"])
-        self.assertEqual([r["Automation Level"] for r in incident["reports"]], ["ADS", "ADAS"])
+        self.assertEqual(
+            [r["Automation System Engaged?"] for r in incident["reports"]], ["ADS", "ADAS"]
+        )
         self.assertNotIn("Final Report", incident["reports"][1])
 
     def test_ads_and_adas_same_logic_no_cross_duplicates(self):
         reports = [
-            {"Report ID": "1", "Report Version": "1", "Same Incident ID": "A", "Automation Level": "ADS"},
-            {"Report ID": "1", "Report Version": "1", "Same Incident ID": "A", "Automation Level": "ADAS"},
+            {"Report ID": "1", "Report Version": "1", "Same Incident ID": "A", "Automation System Engaged?": "ADS"},
+            {"Report ID": "1", "Report Version": "1", "Same Incident ID": "A", "Automation System Engaged?": "ADAS"},
         ]
         result = deduplicate_reports(reports)
         self.assertEqual(sum(len(g["reports"]) for g in result), 1)

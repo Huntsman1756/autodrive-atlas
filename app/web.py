@@ -1355,6 +1355,21 @@ def _accident_level(value: str) -> str:
     return {"ads": "ADS", "adas": "ADAS"}.get((value or "").strip().lower(), "")
 
 
+def _record_level(record: dict[str, Any], payload: dict[str, Any]) -> str:
+    """Automation level from the report column, or from the source CSV it came from."""
+    from app import collector
+
+    level = str(payload.get(collector.AUTOMATION_SYSTEM) or "").strip().upper()
+    if level:
+        return level
+    source = str(record.get("source_url") or "").strip().upper()
+    if source.endswith("_ADAS.CSV"):
+        return "ADAS"
+    if source.endswith("_ADS.CSV"):
+        return "ADS"
+    return ""
+
+
 def _accident_counts(
     records: Any, level: str = ""
 ) -> tuple[list[dict[str, Any]], dict[str, int], str]:
@@ -1367,7 +1382,7 @@ def _accident_counts(
         payload = record.get("payload", {})
         verified_at = max(verified_at, str(record.get("verified_at") or ""))
         month = share._month(record, "Incident Date")
-        record_level = str(payload.get("Automation Level") or "").strip().upper()
+        record_level = _record_level(record, payload)
         if not month or record_level not in {"ADAS", "ADS"}:
             continue
         if level and record_level != level:

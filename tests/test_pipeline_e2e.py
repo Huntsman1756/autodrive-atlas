@@ -113,10 +113,10 @@ class PipelineE2ETest(unittest.TestCase):
                 "Report ID": "10003",
                 "Report Version": "2",
                 "Same Incident ID": "INC-901",
-                "Incident Date": "2026-02-03",
+                "Incident Date": "FEB-2026",
                 "Make": "Tesla",
                 "Model": "Model Y",
-                "Automation Level": "ADAS",
+                "Automation System Engaged?": "ADAS",
                 "Final Report": True,
             }
         )
@@ -132,6 +132,71 @@ class PipelineE2ETest(unittest.TestCase):
         by_id = self.stored_by_report_id()
         self.assertEqual(len(storage.list_records(self.conn)), 3)
         self.assertEqual(by_id["10003"]["report_version"], "2")
+
+    def test_real_columns_reach_accidents_page_and_home_month_matches(self):
+        reports = self.fixture_reports()
+        by_level = {"ADS": [], "ADAS": []}
+        for report in reports:
+            by_level[report["Automation System Engaged?"]].append(report)
+        bodies = {
+            URLS[0]: to_csv(by_level["ADS"]).encode("utf-8"),
+            URLS[1]: to_csv(by_level["ADAS"]).encode("utf-8"),
+        }
+        transport = httpx.MockTransport(
+            lambda request: httpx.Response(200, content=bodies[str(request.url)])
+        )
+        with httpx.Client(transport=transport) as client:
+            main.update_accidents(self.conn, client=client, urls=URLS)
+        self.assertEqual(storage.count_records(self.conn), 3)
+
+        def override_conn():
+            yield self.conn
+
+        main.app.dependency_overrides[main.get_conn] = override_conn
+        self.addCleanup(main.app.dependency_overrides.clear)
+        with TestClient(main.app) as client:
+            home = client.get("/es/").text
+            accidents = client.get("/es/accidentes/").text
+
+        self.assertNotIn("Sin datos todavía", accidents)
+        adas = re.search(r"<strong>(\d+)</strong> [^<]*conducción asistida", accidents)
+        ads = re.search(r"<strong>(\d+)</strong> [^<]*conducción autónoma", accidents)
+        self.assertIsNotNone(adas)
+        self.assertIsNotNone(ads)
+        self.assertEqual((int(adas.group(1)), int(ads.group(1))), (2, 1))
+
+        home_figure = re.search(r"En febrero de 2026, la NHTSA registró (\d+) incidentes?", home)
+        self.assertIsNotNone(home_figure)
+        row = re.search(r'<th scope="row">febrero de 2026</th>(.*?)</tr>', accidents, re.DOTALL)
+        self.assertIsNotNone(row)
+        month_cells = [int(value) for value in re.findall(r">(\d+)</td>", row.group(1))]
+        self.assertEqual(sum(month_cells), int(home_figure.group(1)))
+
+    def test_stored_reports_without_the_column_use_their_source_file_level(self):
+        provenance = {
+            "source_url": URLS[0],
+            "authority": "NHTSA",
+            "verified_at": "2026-12-31",
+            "license": "public-domain",
+            "evidence_hash": "a" * 64,
+        }
+        for number, url in (("1", URLS[0]), ("2", URLS[1])):
+            storage.save_report(
+                self.conn,
+                {
+                    "kind": main.REPORT_KIND,
+                    "payload": {
+                        "Report ID": number,
+                        "Report Version": "1",
+                        "Same Incident ID": f"OLD-{number}",
+                        "Incident Date": "OCT-2026",
+                    },
+                    "provenance": {**provenance, "source_url": url},
+                },
+            )
+        rows, totals, _ = web._accident_counts(storage.iter_incidents(self.conn))
+        self.assertEqual(totals, {"ADAS": 1, "ADS": 1})
+        self.assertEqual(rows, [{"month": "2026-10", "adas": 1, "ads": 1}])
 
     def test_update_command_output_is_served_by_the_map_pages_in_both_languages(self):
         self.assertEqual(self.update(self.fixture_reports())["stored"], 3)
