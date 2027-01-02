@@ -83,17 +83,20 @@ class WebSpanishPagesTest(unittest.TestCase):
             catalog_version=payload["catalog_version"],
             entries=tuple(CatalogEntry.model_validate(e) for e in payload["entries"]),
         )
-        for lang, label, forbidden in (
-            ("es", "Asia", "Norma en vigor"),
-            ("en", "Asia", "Rules in force"),
+        for lang, forbidden, neutral_label in (
+            ("es", "Norma en vigor", "sin dato"),
+            ("en", "Rules in force", "no data"),
         ):
             html = web.render_home(catalog, lang, monthly=None)
-            row = re.search(
-                rf'<tr><th scope="row">{label}</th>.*?</tr>', html, re.S
+            asia = re.search(
+                r'<tbody><tr class="group"><th scope="rowgroup" colspan="3">Asia</th></tr>(.*?)</tbody>',
+                html,
+                re.S,
             )
-            self.assertIsNotNone(row, lang)
-            self.assertNotIn(forbidden, row.group(0))
-            self.assertIn('chip neutral">—', row.group(0))
+            self.assertIsNotNone(asia, lang)
+            self.assertNotIn(forbidden, asia.group(1))
+            self.assertEqual(asia.group(1).count(f'chip neutral">{neutral_label}'), 4)
+            self.assertEqual(asia.group(1).count("semaforo-neutro"), 4)
 
     def row(self, html, name):
         match = re.search(
@@ -402,6 +405,67 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertIn("sin dato", ae)
         self.assertNotIn("<time", ae)
 
+    def test_traffic_light_and_comparison_are_calculated_per_jurisdiction(self):
+        catalog = web.load_catalog(DEFAULT_CATALOG_PATH)
+
+        def with_date(entry, verified_at):
+            return entry.model_copy(
+                update={
+                    "provenance": entry.provenance.model_copy(
+                        update={"verified_at": verified_at}
+                    )
+                }
+            )
+
+        entries = tuple(
+            with_date(entry, "2025-03-04")
+            if entry.payload.jurisdiction == "ES"
+            else entry
+            for entry in catalog.entries
+            if entry.payload.jurisdiction != "JP"
+        )
+        reduced = catalog.model_copy(update={"entries": entries})
+
+        # Portada: ambos países aparecen; Japón sin entradas queda neutro y España conserva su estado.
+        for lang, no_data, spain_status, spain_light, japan, spain in (
+            ("es", "sin dato", "Solo en pruebas", "semaforo-amarillo", "Japón", "España"),
+            ("en", "no data", "Trials only", "semaforo-amarillo", "Japan", "Spain"),
+        ):
+            html = web.render_home(reduced, lang)
+            japan_row = re.search(
+                rf'<tr><th scope="row">(?:(?!</tr>).)*?{re.escape(japan)}(?:(?!</tr>).)*?</tr>',
+                html,
+                re.S,
+            )
+            self.assertIsNotNone(japan_row, lang)
+            self.assertIn("semaforo-neutro", japan_row.group(0))
+            self.assertIn(no_data, japan_row.group(0))
+            self.assertNotIn("semaforo-rojo", japan_row.group(0))
+            spain_row = re.search(
+                rf'<tr><th scope="row">(?:(?!</tr>).)*?{re.escape(spain)}(?:(?!</tr>).)*?</tr>',
+                html,
+                re.S,
+            )
+            self.assertIsNotNone(spain_row, lang)
+            self.assertIn(spain_light, spain_row.group(0))
+            self.assertIn(spain_status, spain_row.group(0))
+
+        # Semáforo del mapa: Japón neutro sin fecha prestada; España muestra solo su propia fecha.
+        map_html = web.render_map(
+            cargar_paises(DEFAULT_MAP_PATH), lang="es", geometrias=(), catalog=reduced, easy_read=True
+        )
+        japan_map_row = re.search(
+            r'<tr><th scope="row">(?:(?!</tr>).)*?Japón.*?</tr>', map_html, re.S
+        )
+        self.assertIsNotNone(japan_map_row)
+        self.assertIn("semaforo-neutro", japan_map_row.group(0))
+        self.assertIn("sin dato", japan_map_row.group(0))
+        spain_seal = re.search(
+            r'<div class="seal-pop" id="seal-map-ES" popover>(.*?)</div>', map_html, re.S
+        )
+        self.assertIsNotNone(spain_seal)
+        self.assertIn("04/03/2025", spain_seal.group(1))
+
     def test_map_easy_read_renders_short_text_and_traffic_light(self):
         response = self.client.get("/es/mapa/?lectura-facil=1")
         self.assertEqual(response.status_code, 200)
@@ -430,7 +494,7 @@ class WebSpanishPagesTest(unittest.TestCase):
         # A country with no catalog entries is unknown, not a red "not allowed".
         emiratos = fila("Emiratos Árabes Unidos")
         self.assertIn("semaforo-neutro", emiratos)
-        self.assertIn("Sin confirmar", emiratos)
+        self.assertIn("sin dato", emiratos)
         self.assertNotIn("semaforo-rojo", emiratos)
 
     def test_map_search_filters_ssr_table_and_countries(self):

@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app import status
 from app.calendar import DEFAULT_CALENDAR_PATH, HitoCalendario, cargar_calendario, rango_fechas
-from app.catalog import DEFAULT_CATALOG_PATH, Catalog, load_catalog
+from app.catalog import DEFAULT_CATALOG_PATH, Catalog, jurisdictions_for_country, load_catalog
 from app.comparador import DEFAULT_COMPARADOR_PATH, Comparador, cargar_comparador
 from app.map_data import (
     DEFAULT_WORLD_ATLAS_PATH,
@@ -88,7 +88,7 @@ EASY_ANSWERS = {
         "adopted": "Aún no aplica",
         "framework": "Hay ley, pero no se permite",
         "unconfirmed": "Sin confirmar",
-        "none": "—",
+        "none": "sin dato",
     },
     "en": {
         "in_force": "Yes, with conditions",
@@ -96,7 +96,7 @@ EASY_ANSWERS = {
         "adopted": "Not applied yet",
         "framework": "Law exists, not allowed yet",
         "unconfirmed": "Unconfirmed",
-        "none": "—",
+        "none": "no data",
     },
 }
 EASY_LEVELS = {
@@ -230,7 +230,7 @@ TEXT = {
         "footer": "AutoDrive Atlas — datos abiertos con fuentes oficiales.",
         "entries": "Elementos del catálogo",
         "home_intro": "Depende del país: en unos ya hay normas en vigor, siempre con condiciones, y en otros solo se permite en pruebas. Busca el tuyo en la tabla.",
-        "home_answers": {"in_force": "Norma en vigor, con condiciones", "pilot": "Solo en pruebas", "adopted": "Norma aprobada, aún sin aplicar", "framework": "Hay ley, pero ningún coche autorizado", "unconfirmed": "Sin confirmar", "none": "—"},
+        "home_answers": {"in_force": "Norma en vigor, con condiciones", "pilot": "Solo en pruebas", "adopted": "Norma aprobada, aún sin aplicar", "framework": "Hay ley, pero ningún coche autorizado", "unconfirmed": "Sin confirmar", "none": "sin dato"},
         "home_countries": {"DE": "Alemania", "UK": "Reino Unido", "ES": "España", "FR": "Francia", "JP": "Japón", "CN": "China", "KR": "Corea del Sur", "SG": "Singapur", "US-CA": "California"},
         "home_levels": (("L3", "El coche conduce solo en algunos tramos, pero tienes que poder retomar el volante."), ("L4", "No hace falta conductor, pero solo en zonas o condiciones concretas."), ("L5", "Conduce solo en cualquier sitio, sin conductor.")),
         "home_levels_title": "Qué significa cada nivel",
@@ -367,7 +367,7 @@ TEXT = {
         "footer": "AutoDrive Atlas — open data from official sources.",
         "entries": "Catalog entries",
         "home_intro": "It depends on the country: some already have rules in force, always with conditions, and others only allow trials. Find yours in the table.",
-        "home_answers": {"in_force": "Rules in force, with conditions", "pilot": "Trials only", "adopted": "Adopted, not yet applied", "framework": "There is a law, but no authorised car", "unconfirmed": "Unconfirmed", "none": "—"},
+        "home_answers": {"in_force": "Rules in force, with conditions", "pilot": "Trials only", "adopted": "Adopted, not yet applied", "framework": "There is a law, but no authorised car", "unconfirmed": "Unconfirmed", "none": "no data"},
         "home_countries": {"DE": "Germany", "UK": "United Kingdom", "ES": "Spain", "FR": "France", "JP": "Japan", "CN": "China", "KR": "South Korea", "SG": "Singapore", "US-CA": "California"},
         "home_levels": (("L3", "The car drives itself on some stretches, but you must be able to take the wheel back."), ("L4", "No driver needed, but only in specific areas or conditions."), ("L5", "Drives itself anywhere, with no driver.")),
         "home_levels_title": "What each level means",
@@ -774,6 +774,22 @@ def _chip(answer: str, text: dict[str, Any], easy: bool = False) -> str:
     )
 
 
+def _semaforo(answer: str, text: dict[str, Any]) -> str:
+    color = {"in_force": "verde", "pilot": "amarillo", "adopted": "rojo", "framework": "rojo"}.get(
+        answer, "neutro"
+    )
+    if answer == "none":
+        aviso = text["no_data"]
+    elif answer == "unconfirmed":
+        aviso = text["home_answers"]["unconfirmed"]
+    else:
+        aviso = f"Semáforo {color}"
+    return (
+        f'<span class="semaforo semaforo-{color}" aria-hidden="true"></span>'
+        f'<span class="sr-only">{escape(aviso)}. </span>'
+    )
+
+
 def _region_rows(
     entries: tuple[Any, ...], region: str, text: dict[str, Any], query: str = "", easy: bool = False
 ) -> str:
@@ -781,28 +797,34 @@ def _region_rows(
     rows = []
     region_label = escape(text["home_regions"][region])
     for code, name in text["home_countries"].items():
+        iso = HOME_FICHA_ISO.get(code, code)
+        if COUNTRY_FICHAS.get(iso, {}).get("region") not in (None, region):
+            continue
         aliases = HOME_COUNTRY_ALIASES.get(code, ())
         if query and not _matches(query, name, code, text["home_regions"][region], *aliases):
             continue
+        allowed = set(jurisdictions_for_country(code))
         own = tuple(
-            e for e in entries if e.payload.jurisdiction == code and e.payload.id not in NOT_A_PERMISSION
+            e
+            for e in entries
+            if e.payload.jurisdiction in allowed and e.payload.id not in NOT_A_PERMISSION
         )
-        if not own:
-            continue
+        answer = _country_answer(own)
         levels = ", ".join(sorted({level for e in own for level in e.payload.sae_levels}))
+        levels = levels or text["no_data"]
         extra = ""
         if query and aliases:
             extra = f'<span class="sr-only"> {escape(" ".join(aliases))}</span>'
         lang = "es" if text is TEXT["es"] else "en"
         name_html = escape(name)
-        iso = HOME_FICHA_ISO.get(code, code)
         if iso in COUNTRY_FICHAS:
             name_html = (
                 f'<a href="{escape(country_paths(iso)[lang])}">{escape(name)}</a>'
             )
+        semaforo = _semaforo(answer, text)
         rows.append(
-            f'<tr><th scope="row">{name_html}{extra}</th>'
-            f"<td>{_chip(_country_answer(own), text, easy)}</td>"
+            f'<tr><th scope="row">{name_html}{extra}{semaforo}</th>'
+            f"<td>{_chip(answer, text, easy)}</td>"
             f"<td>{escape(levels)}</td></tr>"
         )
     if not rows:
@@ -810,7 +832,7 @@ def _region_rows(
             return ""
         rows.append(
             f'<tr><th scope="row">{region_label}</th>'
-            f'<td>{_chip("none", text, easy)}</td><td>—</td></tr>'
+            f'<td>{_chip("none", text, easy)}</td><td>{escape(text["no_data"])}</td></tr>'
         )
     return (
         f'<tbody><tr class="group"><th scope="rowgroup" colspan="3">{region_label}</th></tr>'
@@ -1098,7 +1120,7 @@ def render_comparador(comparador: Comparador, lang: str = "es") -> str:
 
 
 def _country_entries(catalog: Catalog, iso: str) -> tuple[Any, ...]:
-    jurisdictions = {"GB": ("UK",), "US": ("US-CA", "US-FED")}.get(iso, (iso,))
+    jurisdictions = jurisdictions_for_country(iso)
     return tuple(
         entry for entry in catalog.entries if entry.payload.jurisdiction in jurisdictions
     )
@@ -1171,17 +1193,7 @@ def render_map(
             propias = tuple(
                 entry for entry in entradas if entry.payload.id not in NOT_A_PERMISSION
             )
-            estado = _country_answer(propias)
-            labels = EASY_ANSWERS["es"] if lang == "es" else EASY_ANSWERS["en"]
-            if estado == "none":
-                color, aviso = "neutro", labels["unconfirmed"]
-            else:
-                color = {"in_force": "verde", "pilot": "amarillo"}.get(estado, "rojo")
-                aviso = f"Semáforo {color}"
-            semaforo = (
-                f'<span class="semaforo semaforo-{color}" aria-hidden="true"></span>'
-                f'<span class="sr-only">{escape(aviso)}. </span>'
-            )
+            semaforo = _semaforo(_country_answer(propias), text)
         nivel = EASY_LEVELS[lang][pais.nivel] if easy_read else pais.nivel
         robotaxi = (
             ("Sí, hay robotaxi" if lang == "es" else "Yes, robotaxi available")
@@ -1725,11 +1737,9 @@ def render_comparison(
         )
         if selected_sae and f"L{selected_sae}" not in levels:
             continue
-        if not levels:
-            continue
         name = spec[f"name_{lang}"]
         answer = _country_answer(legal)
-        highest = levels[-1]
+        highest = levels[-1] if levels else None
         liability = _country_liability(highest, lang)
         map_country = by_iso.get(iso)
         robotaxi = (
@@ -1741,13 +1751,13 @@ def render_comparison(
             f'<a href="{escape(entry.provenance.source_url)}">{escape(entry.payload.instrument)}</a>'
             + ("" if entry.provenance.verificado else f' <em>{escape(text["unconfirmed"])}</em>')
             for entry in own
-        )
+        ) or text["no_data"]
         rows.append(
             "<tr>"
             f'<th scope="row"><a href="{escape(country_paths(iso)[lang])}">{escape(name)}</a></th>'
             f'<td><span class="cell-label">{escape(text["comparison_region"])}</span>'
             f'{escape(text["comparison_regions"][selected_region or {"europe": "EU", "asia": "ASIA", "us": "US"}[country_region]])}</td>'
-            f'<td><span class="cell-label">{escape(text["comparison_sae"])}</span>{escape(", ".join(levels))}</td>'
+            f'<td><span class="cell-label">{escape(text["comparison_sae"])}</span>{escape(", ".join(levels) or text["no_data"])}</td>'
             f'<td><span class="cell-label">{escape(text["comparison_legal"])}</span>{_chip(answer, text)}</td>'
             f'<td><span class="cell-label">{escape(text["comparison_robotaxi"])}</span>{escape(robotaxi)}</td>'
             f'<td><span class="cell-label">{escape(text["comparison_liability"])}</span>{escape(liability)}</td>'
