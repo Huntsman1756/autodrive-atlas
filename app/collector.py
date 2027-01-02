@@ -12,6 +12,7 @@ import httpx
 REPORT_ID = "Report ID"
 REPORT_VERSION = "Report Version"
 SAME_INCIDENT_ID = "Same Incident ID"
+AUTOMATION_SYSTEM = "Automation System Engaged?"
 
 NHTSA_SGO_URLS = (
     "https://static.nhtsa.gov/odi/ffdd/sgo-2021-01/SGO-2021-01_Incident_Reports_ADS.csv",

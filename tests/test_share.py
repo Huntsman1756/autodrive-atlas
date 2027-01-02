@@ -90,7 +90,7 @@ class ShareFigureTest(unittest.TestCase):
                 "Report Version": "1",
                 "Same Incident ID": "SHARE-OPEN",
                 "Incident Date": f"{open_month}-01",
-                "Automation Level": "ADS",
+                "Automation System Engaged?": "ADS",
             }
         ]
         self.store(reports)

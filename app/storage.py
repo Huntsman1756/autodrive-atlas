@@ -8,7 +8,13 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
-from app.collector import REPORT_ID, REPORT_VERSION, SAME_INCIDENT_ID, version_key
+from app.collector import (
+    AUTOMATION_SYSTEM,
+    REPORT_ID,
+    REPORT_VERSION,
+    SAME_INCIDENT_ID,
+    version_key,
+)
 from app.provenance import SourcedRecord
 
 REPORT_KIND = "nhtsa_sgo_report"
@@ -17,7 +23,7 @@ INCIDENT_FIELDS = (
     SAME_INCIDENT_ID,
     "Incident Date",
     "Report Submission Date",
-    "Automation Level",
+    AUTOMATION_SYSTEM,
 )
 
 SCHEMA = """
@@ -141,12 +147,13 @@ def iter_incidents(conn: sqlite3.Connection) -> Iterator[dict[str, Any]]:
     """Only the fields the monthly figure needs; whole reports do not fit in memory per visit."""
     paths = [f'$."{name}"' for name in INCIDENT_FIELDS]
     columns = ", ".join("json_extract(payload, ?)" for _ in paths)
-    rows = conn.execute(f"SELECT {columns}, verified_at FROM records", paths)
+    rows = conn.execute(f"SELECT {columns}, verified_at, source_url FROM records", paths)
     for row in rows:
         values = tuple(row)
         yield {
-            "payload": dict(zip(INCIDENT_FIELDS, values[:-1], strict=True)),
-            "verified_at": values[-1],
+            "payload": dict(zip(INCIDENT_FIELDS, values[:-2], strict=True)),
+            "verified_at": values[-2],
+            "source_url": values[-1],
         }
 
 
@@ -212,6 +219,11 @@ def latest_source_checks(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
             "details": json.loads(row["details"] or "{}"),
         }
     return latest
+
+
+def count_reports(conn: sqlite3.Connection) -> int:
+    row = conn.execute("SELECT COUNT(*) FROM records WHERE kind = ?", (REPORT_KIND,)).fetchone()
+    return int(row[0])
 
 
 def count_reports_without_incident_id(conn: sqlite3.Connection) -> int:

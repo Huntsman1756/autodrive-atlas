@@ -164,6 +164,20 @@ def build_status(
         elif detail:
             alerts.append({"source": source["id"], "type": state, "detail": detail})
 
+    reports = storage.count_reports(conn)
+    if reports:
+        from app import web
+
+        _, totals, _ = web._accident_counts(storage.iter_incidents(conn))
+        if sum(totals.values()) == 0:
+            alerts.append(
+                {
+                    "source": "accidents",
+                    "type": "empty",
+                    "detail": f"{reports} informes guardados pero el total de accidentes es cero",
+                }
+            )
+
     return {
         "status": "alert" if alerts else "ok",
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),

@@ -2,47 +2,57 @@
   {
     "Report ID": "10001",
     "Report Version": "1",
+    "Report Month": "JAN-2026",
+    "Report Submission Date": "MAR-2026",
     "Same Incident ID": "INC-900",
-    "Incident Date": "2026-01-10",
+    "Incident Date": "JAN-2026",
     "Make": "Waymo",
     "Model": "Jaguar I-PACE",
-    "Automation Level": "ADS"
+    "Automation System Engaged?": "ADS"
   },
   {
     "Report ID": "10001",
     "Report Version": "1",
+    "Report Month": "JAN-2026",
+    "Report Submission Date": "MAR-2026",
     "Same Incident ID": "INC-900",
-    "Incident Date": "2026-01-10",
+    "Incident Date": "JAN-2026",
     "Make": "Waymo",
     "Model": "Jaguar I-PACE",
-    "Automation Level": "ADS"
+    "Automation System Engaged?": "ADS"
   },
   {
     "Report ID": "10001",
     "Report Version": "2",
+    "Report Month": "JAN-2026",
+    "Report Submission Date": "MAR-2026",
     "Same Incident ID": "INC-900",
-    "Incident Date": "2026-01-10",
+    "Incident Date": "JAN-2026",
     "Make": "Waymo",
     "Model": "Jaguar I-PACE",
-    "Automation Level": "ADS",
+    "Automation System Engaged?": "ADS",
     "Final Report": true
   },
   {
     "Report ID": "10002",
     "Report Version": "1",
+    "Report Month": "JAN-2026",
+    "Report Submission Date": "MAR-2026",
     "Same Incident ID": "INC-900",
-    "Incident Date": "2026-01-10",
+    "Incident Date": "JAN-2026",
     "Make": "Waymo",
     "Model": "Jaguar I-PACE",
-    "Automation Level": "ADAS"
+    "Automation System Engaged?": "ADAS"
   },
   {
     "Report ID": "10003",
     "Report Version": "1",
+    "Report Month": "FEB-2026",
+    "Report Submission Date": "MAR-2026",
     "Same Incident ID": "INC-901",
-    "Incident Date": "2026-02-03",
+    "Incident Date": "FEB-2026",
     "Make": "Tesla",
     "Model": "Model Y",
-    "Automation Level": "ADAS"
+    "Automation System Engaged?": "ADAS"
   }
 ]
