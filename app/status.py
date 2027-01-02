@@ -21,6 +21,7 @@ STATE_LABELS = {
     "ok": "correcto",
     "stale": "frescura caducada",
     "down": "fuente caída",
+    "changed": "documento oficial cambiado",
     "unknown": "sin verificar",
 }
 COLLECTOR_NAMES: dict[str, str] = {
@@ -114,9 +115,12 @@ def build_status(
     alerts: list[dict[str, str]] = []
     for source in sources.values():
         check = checks.get(source["url"])
+        change = check["details"].get("document_change") if check else None
         verified = _newest(source["last_verified_at"], check["checked_at"][:10] if check and check["ok"] else None)
         days = None if verified is None else (now - date.fromisoformat(verified[:10])).days
-        if check is not None and not check["ok"]:
+        if change:
+            state = "changed"
+        elif check is not None and not check["ok"]:
             state = "down"
         elif verified is None:
             state = "unknown"
@@ -124,7 +128,12 @@ def build_status(
             state = "stale"
         else:
             state = "ok"
-        if state == "down":
+        if state == "changed":
+            detail = (
+                f"documento oficial cambiado: evidence_hash {change['previous_evidence_hash']}"
+                f" → {change['new_evidence_hash']}"
+            )
+        elif state == "down":
             detail = f"última comprobación fallida: {check['error'] or 'sin detalle'}"
         elif state == "stale":
             detail = f"{days} días sin verificar (máximo {fresh_after_days})"
@@ -139,7 +148,20 @@ def build_status(
                 "state": state,
             }
         )
-        if detail:
+        if state == "changed":
+            alerts.append(
+                {
+                    "source": source["id"],
+                    "type": "changed",
+                    "norm": change["norm"],
+                    "detected_at": check["checked_at"],
+                    "previous_evidence_hash": change["previous_evidence_hash"],
+                    "new_evidence_hash": change["new_evidence_hash"],
+                    "previous_verified_at": change.get("previous_verified_at"),
+                    "detail": detail,
+                }
+            )
+        elif detail:
             alerts.append({"source": source["id"], "type": state, "detail": detail})
 
     return {
