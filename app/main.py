@@ -6,10 +6,12 @@ import json
 import os
 import sqlite3
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import collector, share, status, storage, web
 from app.provenance import Provenance, SourcedRecord
@@ -30,6 +32,7 @@ def get_conn():
 
 
 app.include_router(web.build_router(get_conn))
+app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")
 
 
 @app.get("/", include_in_schema=False)

@@ -27,6 +27,16 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "catalog_links.json"
 
 
+STYLE_CSS = (ROOT / "app" / "static" / "estilo.css").read_text(encoding="utf-8")
+
+
+def with_css(html: str) -> str:
+    return html.replace(
+        '<link rel="stylesheet" href="/static/estilo.css">',
+        f"<style>{STYLE_CSS}</style>",
+    )
+
+
 def monthly_fixture(count: int) -> dict:
     records = [
         {"payload": {"Incident Date": "2026-02-10", "Same Incident ID": f"TEST-{i}"}}
@@ -261,7 +271,9 @@ class WebSpanishPagesTest(unittest.TestCase):
             html = response.text
             self.assertIn("<svg", html)
             self.assertIn('viewBox="0 0 720 360"', html)
-            self.assertEqual(html.count("<path"), len(geometrias))
+            world = re.search(r'<svg class="world-map".*?</svg>', html, re.S)
+            self.assertIsNotNone(world)
+            self.assertEqual(world.group(0).count("<path"), len(geometrias))
             spain = "España" if "es" in path else "Spain"
             self.assertRegex(html, rf'<path[^>]*aria-label="{spain}"[^>]*><title>{spain}</title>')
             self.assertRegex(html, r'<path[^>]*aria-label="China"[^>]*><title>China</title>')
@@ -328,18 +340,15 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertEqual(len(re.findall(r"<tr><th scope=\"row\">", html)), len(paises), path)
 
     def test_modern_css_and_wcag_media_queries_are_served(self):
+        css = self.client.get("/static/estilo.css")
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("text/css", css.headers["content-type"])
+        for token in ("light-dark(", "prefers-reduced-motion", "prefers-contrast: more", "@view-transition", ":focus-visible"):
+            self.assertIn(token, css.text, token)
         for path in ("/es/", "/es/mapa/"):
             html = self.client.get(path).text
-            for token in (
-                "@layer",
-                "@container",
-                "light-dark()",
-                "@view-transition",
-                "prefers-reduced-motion",
-                "prefers-contrast: more",
-                ":focus-visible",
-            ):
-                self.assertIn(token, html, f"{path} {token}")
+            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html)
+            self.assertNotIn("<style", html)
             self.assertNotIn("<script src", html)
             self.assertNotIn("@import", html)
 
@@ -572,9 +581,10 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertIsNotNone(grid, path)
             self.assertIn('<form class="search"', grid.group(1))
             self.assertIn('<table class="answers">', grid.group(1))
-            self.assertIn(
-                ".countries-grid { display: grid; grid-template-columns: minmax(0, 1fr)", html
-            )
+        css = self.client.get("/static/estilo.css").text
+        self.assertIn(
+            ".countries-grid { display: grid; grid-template-columns: minmax(0, 1fr)", css
+        )
 
     def test_home_links_to_map_calendar_and_comparator_in_both_languages(self):
         for path, links in (
@@ -599,7 +609,6 @@ class WebSpanishPagesTest(unittest.TestCase):
         new_views = {
             "levels": "/es/niveles/",
             "accidents": "/es/accidentes/",
-            "comparison": "/es/comparativa/",
             "faq": "/es/preguntas/",
             "glossary": "/es/glosario/",
             "country": country_href,
@@ -618,7 +627,7 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertIn('<svg class="accidents-chart"', accidents.text)
         self.assertIn("<caption class=\"sr-only\">", accidents.text)
 
-        comparison = self.client.get(new_views["comparison"])
+        comparison = self.client.get("/es/comparativa/")
         self.assertEqual(comparison.status_code, 200)
         self.assertIn("<table>", comparison.text)
         self.assertIn(">España</a></th>", comparison.text)
@@ -642,16 +651,98 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertIn(country_entry["provenance"]["source_url"], country.text)
         self.assertIn(country_entry["payload"]["instrument"], country.text)
 
+    def test_content_pages_use_shared_frame_and_keep_data(self):
+        pages = {
+            "/es/": "¿Puede conducir solo un coche hoy en mi país?",
+            "/en/": "Can a car drive itself in my country today?",
+            "/es/mapa/": "Mapa del robotaxi y de la conducción autónoma por país",
+            "/en/map/": "Robotaxi and self-driving map by country",
+            "/es/niveles/": "Nivel 5",
+            "/en/levels/": "Level 5",
+            "/es/accidentes/": "Incidentes mensuales",
+            "/en/accidents/": "Monthly crashes",
+            "/es/responsabilidad/": "Alemania",
+            "/en/liability/": "Germany",
+            "/es/2027/": "Entra en vigor la norma china GB 44721-2026",
+            "/en/2027/": "The Chinese standard GB 44721-2026 on autonomous driving comes into force.",
+            "/es/comparador/": "El conductor humano supervisa el sistema en todo momento",
+            "/en/comparator/": "A human driver monitors the system at all times",
+            "/es/comparativa/": "Nivel SAE",
+            "/en/comparison/": "SAE level",
+            "/es/preguntas/": "¿Son seguros los coches autónomos?",
+            "/en/faq/": "Frequently asked questions",
+            "/es/glosario/": "ADAS",
+            "/en/glossary/": "ADAS",
+            "/es/europa/espana/": "España",
+            "/en/europe/spain/": "Spain",
+        }
+        for path, content in pages.items():
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.text
+            self.assertIn(content, html, path)
+            self.assertIn('<header class="cab">', html, path)
+            self.assertIn('<nav class="menu"', html, path)
+            self.assertIn('<details class="movil"><summary>', html, path)
+            self.assertIn('<main class="ancho">', html, path)
+            self.assertIn('<footer class="pie">', html, path)
+            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+            self.assertNotIn("<style", html, path)
+            self.assertNotIn("<script src", html, path)
+        self.assertIn('<a href="/es/mapa/" aria-current="page">', self.client.get("/es/mapa/").text)
+
+    def test_migrated_pages_have_no_horizontal_scroll_at_all_widths(self):
+        from playwright.sync_api import sync_playwright
+
+        paths = (
+            "/es/",
+            "/es/comparativa/",
+            "/es/mapa/",
+            "/es/2027/",
+            "/es/comparador/",
+            "/es/accidentes/",
+            "/es/niveles/",
+            "/es/responsabilidad/",
+            "/es/preguntas/",
+            "/es/glosario/",
+            "/es/europa/espana/",
+        )
+        pages = {path: with_css(self.client.get(path).text) for path in paths}
+        pw = sync_playwright().start()
+        try:
+            browser = pw.chromium.launch()
+        except Exception:
+            pw.stop()
+            raise
+        try:
+            for width in (390, 768, 1440):
+                for scheme in ("light", "dark"):
+                    page = browser.new_page(
+                        viewport={"width": width, "height": 844}, color_scheme=scheme
+                    )
+                    for path, html in pages.items():
+                        page.set_content(html)
+                        scroll_width = page.evaluate("document.documentElement.scrollWidth")
+                        inner_width = page.evaluate("window.innerWidth")
+                        self.assertLessEqual(
+                            scroll_width, inner_width, f"{path} {width}px {scheme}"
+                        )
+                    page.close()
+        finally:
+            browser.close()
+            pw.stop()
+
     def test_navigation_links_exist_in_english_with_equivalent_texts(self):
         en = self.client.get("/en/").text
-        nav = re.search(r'<header><nav[^>]*>(.*?)</nav>', en, re.S)
+        nav = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', en, re.S)
         self.assertIsNotNone(nav)
         expected_nav = {
-            "/en/map/": "Map",
-            "/en/comparison/": "Comparison",
-            "/en/levels/": "SAE levels",
+            "/en/map/": "Countries",
+            "/en/levels/": "Levels",
             "/en/accidents/": "Accidents",
             "/en/liability/": "Liability",
+            "/en/2027/": "Calendar",
+            "/en/comparator/": "Car, robotaxi or bus",
             "/en/faq/": "Frequently asked questions",
             "/en/glossary/": "Glossary",
         }
@@ -659,14 +750,15 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertIn(f'<a href="{href}">{label}</a>', nav.group(1), href)
         self.assertIn('href="/en/europe/spain/"', en)
         es = self.client.get("/es/").text
-        es_nav = re.search(r'<header><nav[^>]*>(.*?)</nav>', es, re.S)
+        es_nav = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', es, re.S)
         self.assertIsNotNone(es_nav)
         expected_es_nav = {
-            "/es/mapa/": "Mapa",
-            "/es/comparativa/": "Comparativa",
-            "/es/niveles/": "Niveles SAE",
+            "/es/mapa/": "Países",
+            "/es/niveles/": "Niveles",
             "/es/accidentes/": "Accidentes",
-            "/es/responsabilidad/": "Responsabilidad",
+            "/es/responsabilidad/": "Quién responde",
+            "/es/2027/": "Calendario",
+            "/es/comparador/": "Coche, robotaxi o bus",
             "/es/preguntas/": "Preguntas frecuentes",
             "/es/glosario/": "Glosario",
         }
@@ -675,7 +767,6 @@ class WebSpanishPagesTest(unittest.TestCase):
         self.assertIn('href="/es/europa/espana/"', es)
         for path in ("/en/faq/", "/en/glossary/", "/es/preguntas/", "/es/glosario/"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
-
 
 class HomeLayoutTest(unittest.TestCase):
     def test_home_has_no_horizontal_scroll_at_390(self):
@@ -694,7 +785,7 @@ class HomeLayoutTest(unittest.TestCase):
             raise
         try:
             page = browser.new_page(viewport={"width": 390, "height": 844})
-            page.set_content(html)
+            page.set_content(with_css(html))
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
             inner_width = page.evaluate("window.innerWidth")
             self.assertLessEqual(scroll_width, inner_width)
@@ -724,7 +815,7 @@ class CalendarAndComparadorLayoutTest(unittest.TestCase):
         try:
             page = browser.new_page(viewport={"width": 390, "height": 844})
             for name, html in pages.items():
-                page.set_content(html)
+                page.set_content(with_css(html))
                 scroll_width = page.evaluate("document.documentElement.scrollWidth")
                 inner_width = page.evaluate("window.innerWidth")
                 self.assertLessEqual(scroll_width, inner_width, name)
@@ -749,7 +840,7 @@ class MapCardInteractionTest(unittest.TestCase):
             raise
         try:
             page = browser.new_page()
-            page.set_content(html)
+            page.set_content(with_css(html))
             # Mouse: activating a country fills the single live card.
             page.eval_on_selector(
                 'path[data-country="España"]',

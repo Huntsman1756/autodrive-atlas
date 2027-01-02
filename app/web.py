@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
-from app import status
+from app import marco, status
 from app.calendar import DEFAULT_CALENDAR_PATH, HitoCalendario, cargar_calendario, rango_fechas
 from app.catalog import DEFAULT_CATALOG_PATH, Catalog, jurisdictions_for_country, load_catalog
 from app.comparador import DEFAULT_COMPARADOR_PATH, Comparador, cargar_comparador
@@ -124,7 +124,6 @@ TEXT = {
     "es": {
         "home_title": "¿Puede conducir solo un coche hoy en mi país?",
         "status_title": "Estado de las fuentes — AutoDrive Atlas",
-        "nav": '<a href="/es/">Inicio</a> · <a href="/es/estado/">Estado</a> · <a href="/es/mapa/">Mapa</a> · <a href="/es/comparativa/">Comparativa</a> · <a href="/es/niveles/">Niveles SAE</a> · <a href="/es/accidentes/">Accidentes</a> · <a href="/es/responsabilidad/">Responsabilidad</a> · <a href="/es/2027/">Calendario 2027</a> · <a href="/es/comparador/">Comparador</a> · <a href="/es/preguntas/">Preguntas frecuentes</a> · <a href="/es/glosario/">Glosario</a>',
         "comparador_title": "Coche particular vs. Robotaxi vs. Transporte público",
         "map_title": "Mapa del robotaxi y de la conducción autónoma por país",
         "map_country": "País",
@@ -139,8 +138,6 @@ TEXT = {
         "search_placeholder": "Escribe el nombre de un país",
         "search_button": "Buscar",
         "no_results": "Ningún país coincide con la búsqueda.",
-        "easy_read": "Lectura fácil",
-        "easy_read_exit": "Salir de lectura fácil",
         "easy_legend": "Semáforo: verde se puede · amarillo solo en pruebas · rojo no se puede.",
         "verified_seal": "Fuente verificada",
         "checked_on": "Comprobado",
@@ -227,7 +224,6 @@ TEXT = {
             ("ODD", "Dominio de diseño operativo: carreteras, clima, velocidad y zonas concretas en las que el sistema está diseñado para funcionar."),
             ("SAE", "Sociedad de Ingenieros de Automoción (SAE International): define la escala de niveles 0 a 5 que mide cuánto conduce el coche y cuánto hace la persona."),
         ),
-        "footer": "AutoDrive Atlas — datos abiertos con fuentes oficiales.",
         "entries": "Elementos del catálogo",
         "home_intro": "Depende del país: en unos ya hay normas en vigor, siempre con condiciones, y en otros solo se permite en pruebas. Busca el tuyo en la tabla.",
         "home_answers": {"in_force": "Norma en vigor, con condiciones", "pilot": "Solo en pruebas", "adopted": "Norma aprobada, aún sin aplicar", "framework": "Hay ley, pero ningún coche autorizado", "unconfirmed": "Sin confirmar", "none": "sin dato"},
@@ -244,7 +240,6 @@ TEXT = {
         "country_sae_level": "Nivel SAE vigente",
         "country_rules": "Normas y fuentes oficiales",
         "back_to_countries": "Volver al listado de países",
-        "nav_label": "Navegación",
         "home_updated": "actualizado",
         "home_region_empty": "Sin registros en el catálogo.",
         "home_monthly_title": "Cifra del mes",
@@ -261,7 +256,6 @@ TEXT = {
     "en": {
         "home_title": "Can a car drive itself in my country today?",
         "status_title": "Source status — AutoDrive Atlas",
-        "nav": '<a href="/en/">Home</a> · <a href="/en/estado/">Status</a> · <a href="/en/map/">Map</a> · <a href="/en/comparison/">Comparison</a> · <a href="/en/levels/">SAE levels</a> · <a href="/en/accidents/">Accidents</a> · <a href="/en/liability/">Liability</a> · <a href="/en/2027/">2027 calendar</a> · <a href="/en/comparator/">Comparator</a> · <a href="/en/faq/">Frequently asked questions</a> · <a href="/en/glossary/">Glossary</a>',
         "comparador_title": "Private car vs. robotaxi vs. public transport",
         "map_title": "Robotaxi and self-driving map by country",
         "map_country": "Country",
@@ -276,8 +270,6 @@ TEXT = {
         "search_placeholder": "Type a country name",
         "search_button": "Search",
         "no_results": "No country matches your search.",
-        "easy_read": "Easy Read",
-        "easy_read_exit": "Leave Easy Read",
         "easy_legend": "Traffic light: green allowed · amber trials only · red not allowed.",
         "verified_seal": "Verified source",
         "checked_on": "Checked",
@@ -364,7 +356,6 @@ TEXT = {
             ("ODD", "Operational design domain: the roads, weather, speeds and areas where the system is designed to operate."),
             ("SAE", "Society of Automotive Engineers (SAE International): defines the 0 to 5 scale for how much the car drives and how much the person must do."),
         ),
-        "footer": "AutoDrive Atlas — open data from official sources.",
         "entries": "Catalog entries",
         "home_intro": "It depends on the country: some already have rules in force, always with conditions, and others only allow trials. Find yours in the table.",
         "home_answers": {"in_force": "Rules in force, with conditions", "pilot": "Trials only", "adopted": "Adopted, not yet applied", "framework": "There is a law, but no authorised car", "unconfirmed": "Unconfirmed", "none": "no data"},
@@ -381,7 +372,6 @@ TEXT = {
         "country_sae_level": "SAE level in force",
         "country_rules": "Rules and official sources",
         "back_to_countries": "Back to the country list",
-        "nav_label": "Navigation",
         "home_updated": "updated",
         "home_region_empty": "No catalog records yet.",
         "home_monthly_title": "Monthly figure",
@@ -401,160 +391,6 @@ TEXT = {
         },
     },
 }
-STYLE = """<style>
-body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #111; }
-header, footer { border-bottom: 1px solid #ccc; margin-bottom: 1rem; padding-bottom: .5rem; }
-footer { border-top: 1px solid #ccc; border-bottom: 0; margin-top: 1rem; padding-top: .5rem; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; font-size: .95rem; }
-/* Native CSS: @layer, @container, light-dark() and @view-transition. */
-@layer tokens, base, components;
-@layer base {
-  :where(a, button, input, select, summary, [tabindex]):focus-visible { outline: 3px solid light-dark(#1f5fbf, #74abf2); outline-offset: 3px; box-shadow: 0 0 0 5px light-dark(rgba(31,95,191,.25), rgba(116,171,242,.32)); }
-  .seal-pop { background: light-dark(#ffffff, #131a22); color: light-dark(#0f1720, #e7edf3); border: 1px solid light-dark(#c3cbd5, #384656); border-radius: 8px; padding: 12px 14px; max-width: min(90vw, 420px); box-shadow: 0 12px 32px rgba(15,23,32,.18); }
-  .seal-pop strong, .seal-pop span, .seal-pop a { display: block; margin: 2px 0; }
-  .semaforo { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-  .semaforo-verde { background: #11703f; }
-  .semaforo-amarillo { background: #b7791f; }
-  .semaforo-rojo { background: #b42318; }
-  .semaforo-neutro { background: light-dark(#4b5665, #aab6c3); }
-  .search { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
-  .search label { font-weight: 600; }
-  .search input { min-height: 44px; padding: 0 10px; border: 1px solid var(--border-strong, #c3cbd5); border-radius: 6px; background: light-dark(#ffffff, #19212b); color: inherit; font: inherit; flex: 1 1 220px; }
-  .search button, .seal, .easy-read-toggle { min-height: 44px; min-width: 44px; padding: 0 12px; border: 1px solid var(--border-strong, #c3cbd5); border-radius: 6px; background: light-dark(#ffffff, #19212b); color: inherit; font: 500 13px system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-  @container (max-width: 420px) { .search button { width: 100%; } }
-}
-@view-transition { navigation: auto; }
-@media (prefers-contrast: more) {
-  :root { --border: #000; --border-strong: #000; --text: #000; --text-2: #000; --text-3: #000; }
-  a { text-decoration: underline; }
-  :focus-visible { outline: 3px solid #000 !important; box-shadow: 0 0 0 5px #ff0 !important; }
-  .seal, .search input, .search button { border: 2px solid #000; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-}
-</style>"""
-
-HOME_STYLE = """<style>
-:root {
-  color-scheme: light;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --bg: #f5f6f8; --surface: #ffffff; --surface-2: #f1f3f6; --surface-3: #e8ebf0;
-  --border: #dde2e8; --border-strong: #c3cbd5;
-  --text: #0f1720; --text-2: #435061; --text-3: #5f6b7a;
-  --accent: #1f5fbf; --accent-hover: #1a51a2; --accent-soft: #edf2fa; --accent-deco: #2a78d6;
-  --accent-text: #ffffff;
-  --ok: #11703f; --ok-bg: #e5f4eb;
-  --warn: #855400; --warn-bg: #fcf1d7;
-  --bad: #b42318; --bad-bg: #fdeceb;
-  --neutral: #4b5665; --neutral-bg: #eceff3;
-  --focus: var(--accent);
-  --cat-1: #2563eb; --cat-2: #ea580c; --cat-3: #059669;
-  --radius-sm: 6px; --gutter: clamp(16px, 3vw, 32px);
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
-  --fs-xs: 12px; --fs-sm: 12.5px; --fs-table: 13px; --fs-base: 15px; --fs-h2: 18px;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0c1016; --surface: #131a22; --surface-2: #19212b; --surface-3: #212b37;
-    --border: #273240; --border-strong: #384656;
-    --text: #e7edf3; --text-2: #aab6c3; --text-3: #8b98a7;
-    --accent: #5b9cf0; --accent-hover: #74abf2; --accent-soft: rgba(91,156,240,.14);
-    --accent-text: #0b1420;
-    --ok: #57c98f; --ok-bg: rgba(87,201,143,.13);
-    --warn: #e3b448; --warn-bg: rgba(227,180,72,.13);
-    --bad: #f47b72; --bad-bg: rgba(244,123,114,.13);
-    --neutral: #aab6c3; --neutral-bg: rgba(170,182,195,.12);
-    --cat-1: #60a5fa; --cat-2: #fb923c; --cat-3: #34d399;
-  }
-}
-* { box-sizing: border-box; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-body { font: var(--fs-base)/1.6 var(--font-sans); margin: 0 auto; max-width: 1200px; padding: 24px var(--gutter) 48px; background: var(--bg); color: var(--text); }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 5px var(--accent-soft); }
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); border-bottom: 1px solid var(--border); padding-bottom: var(--space-3); margin-bottom: var(--space-5); }
-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-nav a { padding: 7px 10px; color: var(--text-2); border-radius: var(--radius-sm); font-weight: 500; }
-nav a:hover { background: var(--surface-2); text-decoration: none; }
-nav a[aria-current="page"], nav a[aria-current="true"] { background: var(--surface-3); color: var(--text); }
-.lang-switch { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px; }
-h1 { font-size: clamp(22px, 1.4vw + 16px, 30px); line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; margin: 0 0 var(--space-3); }
-h2 { font-size: var(--fs-h2); line-height: 1.3; margin: var(--space-6) 0 var(--space-3); }
-p { margin: 0 0 var(--space-3); }
-.lead { color: var(--text-2); max-width: 68ch; }
-.table-wrap { overflow-x: auto; max-width: 100%; margin: var(--space-4) 0 var(--space-5); }
-.countries-grid { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 760px; }
-.countries-grid .search { margin: 0 0 var(--space-4); }
-.countries-grid .table-wrap { margin-top: 0; }
-.countries-grid table { max-width: none; }
-.country-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-5); font-size: var(--fs-table); }
-.country-facts dt { color: var(--text-3); font-weight: 600; }
-.country-facts dd { margin: 0; }
-.world-map { display: block; width: 100%; height: auto; }
-.map-table { max-width: none; }
-table { width: 100%; max-width: 760px; border-collapse: collapse; font-size: var(--fs-table); }
-th, td { padding: 9px 14px; border: 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-th { background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
-tbody tr:hover td { background: var(--surface-2); }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 500; line-height: 18px; color: var(--neutral); background: var(--neutral-bg); white-space: nowrap; }
-.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.chip.ok { color: var(--ok); background: var(--ok-bg); }
-.chip.warn { color: var(--warn); background: var(--warn-bg); }
-.chip.warn::before { border-radius: 1px; transform: rotate(45deg); }
-.chip.bad { color: var(--bad); background: var(--bad-bg); }
-.chip.bad::before { border-radius: 1px; }
-.chip.neutral { background: transparent; border: 1.5px solid currentColor; }
-.chip.neutral::before { display: none; }
-section.region { border-top: 1px solid var(--border); padding-top: var(--space-4); }
-section.region h2 { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.answers .group th { background: transparent; color: var(--text); font-size: var(--fs-base); padding-top: var(--space-5); }
-.answers tbody th { background: transparent; color: var(--text); font-size: var(--fs-table); }
-.levels { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-6); max-width: 68ch; }
-.levels dt { font-weight: 600; }
-.levels dd { margin: 0; color: var(--text-2); }
-.entries { list-style: none; padding: 0; margin: 0; }
-.entries li { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
-.entries li:last-child { border-bottom: 0; }
-.cell-label { display: none; }
-.fresh { display: block; margin-top: var(--space-1); color: var(--text-3); font-size: var(--fs-sm); }
-a.fresh { text-decoration: underline; text-underline-offset: 2px; }
-.fresh strong { color: var(--text-2); }
-.monthly { border-top: 1px solid var(--border); margin-top: var(--space-6); padding-top: var(--space-4); }
-footer { border-top: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); margin-top: var(--space-6); padding: 14px var(--gutter); }
-@media (pointer: coarse) { nav a, button, .seal, .search input, .search button, .easy-read-toggle { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; } }
-@media (max-width: 760px) {
-  body { padding-top: 16px; }
-  th, td { padding: 8px 10px; }
-  .answers .chip { white-space: normal; border-radius: var(--radius-sm); }
-  .stack table, .stack tbody, .stack tr, .stack th, .stack td { display: block; width: auto; max-width: none; }
-  .stack thead { display: none; }
-  .stack tr { border-bottom: 1px solid var(--border); padding: var(--space-3) 0; }
-  .stack th, .stack td { border: 0; padding: 2px 0; text-align: left; white-space: normal; background: transparent; }
-  .stack tbody tr:hover td { background: transparent; }
-  .stack .cell-label { display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
-}
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-@media print { header, footer, .lang-switch { display: none; } body { color: #000; background: #fff; } }
-</style>"""
-
-MAP_STYLE = """<style>
-.world-map path[data-country] { cursor: pointer; }
-.world-map path[data-country]:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-.map-card { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); container-type: inline-size; }
-@container (max-width: 420px) { .map-card dl { grid-template-columns: 1fr; } }
-.map-card p { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
-.map-card strong { display: block; font-size: var(--fs-h2); }
-.map-card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; font-size: var(--fs-table); }
-.map-card dt { color: var(--text-3); font-weight: 600; }
-.map-card dd { margin: 0; }
-</style>"""
-
 # Vanilla JS, no dependencies: it only reads the data-* attributes already in the SVG.
 MAP_SCRIPT = """<script>
 (function () {
@@ -722,38 +558,27 @@ def render_page(
     body: str,
     lang: str = "es",
     paths: dict[str, str] | None = None,
-    extra_style: str = "",
     easy_read: bool = False,
 ) -> str:
     """Common layout shared by every SSR page in both languages."""
-    text = TEXT[lang]
-    nav = text["nav"]
-    if easy_read:
-        nav = nav.replace(">Niveles SAE<", ">Niveles<").replace(">SAE levels<", ">Levels<")
     if paths is None:
         paths = page_paths("home")
-    es_current = ' aria-current="page"' if lang == "es" else ""
-    en_current = ' aria-current="page"' if lang == "en" else ""
-    lang_switch = (
-        '<nav class="lang-switch" aria-label="Idioma / Language">'
-        f'<a href="{escape(paths["es"])}" hreflang="es" lang="es"{es_current}>ES</a>'
-        f'<a href="{escape(paths["en"])}" hreflang="en" lang="en"{en_current}>EN</a></nav>'
+    current = next(
+        (
+            page["key"]
+            for page in PAGES
+            if page["es"] == paths["es"] and page["en"] == paths["en"]
+        ),
+        "",
     )
-    toggle_href = f"{paths[lang]}?lectura-facil={'0' if easy_read else '1'}"
-    easy_link = (
-        f'<a class="easy-read-toggle" href="{escape(toggle_href)}">'
-        f"{escape(text['easy_read_exit'] if easy_read else text['easy_read'])}</a>"
-    )
-    return (
-        "<!doctype html>\n"
-        f'<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{escape(title)}</title>\n{STYLE}{extra_style}\n{hreflang_links(paths)}</head>\n<body>\n"
-        f"<header><nav aria-label=\"{text['nav_label']}\">{nav}</nav>"
-        f"<div class=\"header-tools\">{easy_link}{lang_switch}</div></header>\n"
-        f"<main>\n<h1>{escape(title)}</h1>\n{body}\n</main>\n"
-        f"<footer>{text['footer']}</footer>\n"
-        "</body>\n</html>\n"
+    return marco.render_marco(
+        title,
+        current,
+        body,
+        lang=lang,
+        paths=paths,
+        easy_read=easy_read,
+        extra_head=hreflang_links(paths),
     )
 
 
@@ -1001,7 +826,6 @@ def render_home(
         body=body,
         lang=lang,
         paths=paths,
-        extra_style=HOME_STYLE,
         easy_read=easy_read,
     )
 
@@ -1079,7 +903,6 @@ def render_calendar(hitos: tuple[HitoCalendario, ...], lang: str = "es") -> str:
         body=body,
         lang=lang,
         paths=page_paths("calendar"),
-        extra_style=HOME_STYLE,
     )
 
 
@@ -1115,7 +938,6 @@ def render_comparador(comparador: Comparador, lang: str = "es") -> str:
         body=body,
         lang=lang,
         paths=page_paths("comparador"),
-        extra_style=HOME_STYLE,
     )
 
 
@@ -1256,7 +1078,6 @@ def render_map(
         body=body,
         lang=lang,
         paths=paths_lang,
-        extra_style=HOME_STYLE + MAP_STYLE,
         easy_read=easy_read,
     )
 
@@ -1310,7 +1131,6 @@ def render_country(catalog: Catalog, iso: str, lang: str = "es") -> str:
         body=body,
         lang=lang,
         paths=paths,
-        extra_style=HOME_STYLE,
     )
 
 
@@ -1322,15 +1142,6 @@ JURISDICTION_NAMES = {
 }
 # SAE levels as written in the catalog -> key of the liability wording per level.
 LIABILITY_BY_LEVEL = {"L0": "L2+", "L1": "L2+", "L2": "L2+", "L3": "L3", "L4": "L4", "L5": "L4"}
-
-ACCIDENTS_STYLE = """<style>
-.accidents-chart { display: block; width: 100%; height: auto; max-width: 760px; }
-.chart-key { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
-.chart-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
-.chart-key .key-adas::before { background: var(--cat-1); }
-.chart-key .key-ads::before { background: var(--cat-2); }
-</style>"""
-
 
 def _month_parts(month: str) -> tuple[int, int] | None:
     match = re.fullmatch(r"(\d{4})-(\d{2})", month)
@@ -1541,7 +1352,6 @@ def render_accidents(records: Any, lang: str = "es", nivel: str = "") -> str:
         body=body,
         lang=lang,
         paths=page_paths("accidents"),
-        extra_style=HOME_STYLE + ACCIDENTS_STYLE,
     )
 
 
@@ -1634,32 +1444,7 @@ def render_liability(catalog: Catalog, lang: str = "es") -> str:
         body=body,
         lang=lang,
         paths=page_paths("liability"),
-        extra_style=HOME_STYLE,
     )
-
-
-SAE_STYLE = """<style>
-.sae-ladder { list-style: none; padding: 0; margin: var(--space-5) 0; max-width: 820px; }
-.sae-step { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
-.sae-step:last-child { border-bottom: 0; }
-.sae-level { display: flex; align-items: center; justify-content: center; text-align: center; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
-.sae-step h2 { margin: 0 0 var(--space-1); font-size: var(--fs-base); }
-.sae-step p { margin: 0 0 var(--space-1); color: var(--text-2); }
-.sae-step .sae-example { color: var(--text-3); font-size: var(--fs-sm); }
-.sae-step .sae-law { font-size: var(--fs-sm); }
-.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin: var(--space-4) 0; }
-.filters .filter-field { display: flex; flex-direction: column; gap: var(--space-1); }
-.filters label { font-size: var(--fs-sm); font-weight: 600; color: var(--text-3); }
-.filters select { min-height: 40px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-base); }
-.filters button { min-height: 40px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-text); font: 500 var(--fs-table) var(--font-sans); cursor: pointer; }
-@media (pointer: coarse) { .filters select, .filters button { min-height: 44px; } }
-@media (max-width: 760px) {
-  .sae-step { grid-template-columns: 1fr; gap: var(--space-2); }
-  .sae-level { justify-content: flex-start; }
-  .filters .filter-field { flex: 1 1 100%; }
-  .filters select, .filters button { width: 100%; }
-}
-</style>"""
 
 
 def render_levels(lang: str = "es") -> str:
@@ -1685,7 +1470,6 @@ def render_levels(lang: str = "es") -> str:
         body=body,
         lang=lang,
         paths=page_paths("levels"),
-        extra_style=HOME_STYLE + SAE_STYLE,
     )
 
 
@@ -1822,20 +1606,7 @@ def render_comparison(
         body=body,
         lang=lang,
         paths=page_paths("comparison"),
-        extra_style=HOME_STYLE + SAE_STYLE,
     )
-
-
-INFO_STYLE = """<style>
-.faq section { padding: var(--space-4) 0; border-bottom: 1px solid var(--border); max-width: 68ch; }
-.faq section:last-child { border-bottom: 0; }
-.faq h2 { margin: 0 0 var(--space-2); font-size: var(--fs-base); }
-.faq p { margin: 0; color: var(--text-2); }
-.glossary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: var(--space-5) 0; max-width: 68ch; }
-.glossary dt { font-weight: 600; font-family: var(--font-mono); }
-.glossary dd { margin: 0; color: var(--text-2); }
-@media (max-width: 760px) { .glossary { grid-template-columns: 1fr; gap: var(--space-1); } .glossary dd { margin-bottom: var(--space-3); } }
-</style>"""
 
 
 def render_faq(lang: str = "es") -> str:
@@ -1852,7 +1623,6 @@ def render_faq(lang: str = "es") -> str:
         body=body,
         lang=lang,
         paths=page_paths("faq"),
-        extra_style=HOME_STYLE + INFO_STYLE,
     )
 
 
@@ -1872,7 +1642,6 @@ def render_glossary(lang: str = "es") -> str:
         body=body,
         lang=lang,
         paths=page_paths("glossary"),
-        extra_style=HOME_STYLE + INFO_STYLE,
     )
 
 
