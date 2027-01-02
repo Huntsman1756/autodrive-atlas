@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · AutoDrive Atlas</title>
+<style>
+@font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(../../app/static/fonts/barlow-400.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(../../app/static/fonts/barlow-600.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(../../app/static/fonts/barlow-condensed-600.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(../../app/static/fonts/barlow-condensed-700.woff2) format("woff2"); }
+
+/* ---------- Tokens: los únicos colores y medidas de la web ---------- */
+:root {
+  color-scheme: light dark;
+  --fondo: light-dark(#f7f7f4, #121417);
+  --tinta: light-dark(#15181c, #eceef0);
+  --tinta-2: light-dark(#4a525c, #a9b1ba);
+  --linea: light-dark(#dcdcd5, #2c3238);
+  --enlace: light-dark(#0b57b0, #7db4f5);
+  --campo: light-dark(#ffffff, #1b1f24);
+  --asfalto: light-dark(#23272e, #1d2127);
+  --asfalto-tinta: #f4f4f1;
+  --asfalto-tinta-2: #b9c0c8;
+  --pintura: #ffc629;
+  --si: light-dark(#18794e, #5cc995);
+  --previsto: light-dark(#8a5200, #f0b454);
+  --texto: Barlow, system-ui, sans-serif;
+  --rotulo: "Barlow Condensed", Barlow, system-ui, sans-serif;
+  --ancho: 72rem;
+  --margen: clamp(1rem, 4vw, 2.5rem);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font: 400 1.0625rem/1.55 var(--texto); }
+a { color: var(--enlace); text-underline-offset: .18em; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, .marca, .tramo h3, .cifra { font-family: var(--rotulo); font-weight: 700; line-height: 1.08; text-wrap: balance; }
+h1 { font-size: clamp(2.25rem, 6.4vw, 4rem); max-width: 24ch; }
+h2 { font-size: clamp(1.6rem, 3.4vw, 2.15rem); }
+:focus-visible { outline: 3px solid var(--enlace); outline-offset: 3px; }
+.ancho { max-width: var(--ancho); margin-inline: auto; padding-inline: var(--margen); }
+.suave { color: var(--tinta-2); }
+.nota { font-size: .9375rem; }
+
+/* ---------- Cabecera: marca, cinco secciones y «Más» ---------- */
+.cab { background: var(--asfalto); color: var(--asfalto-tinta); }
+.cab .ancho { display: flex; align-items: center; min-height: 4rem; }
+.cab a { color: inherit; text-decoration: none; }
+.cab :focus-visible, .carretera :focus-visible { outline-color: var(--pintura); }
+.marca { display: inline-flex; align-items: center; gap: .6rem; font-size: 1.4rem; min-height: 44px; white-space: nowrap; }
+.menu { display: flex; align-items: center; gap: 1.35rem; margin-left: auto; }
+.menu a, .menu summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--asfalto-tinta-2); cursor: pointer; }
+.menu a:hover, .menu summary:hover, .menu [aria-current] { color: var(--asfalto-tinta); }
+.menu [aria-current] { box-shadow: inset 0 -3px 0 var(--pintura); }
+.mas { position: relative; }
+.mas ul { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 15rem; padding: .5rem 1rem; background: var(--asfalto); border-radius: 0 0 6px 6px; }
+.movil { display: none; }
+
+/* ---------- Respuesta: pregunta, buscador y carretera ---------- */
+.respuesta { padding-top: clamp(2rem, 6vw, 4rem); }
+.respuesta .entrada { max-width: 56ch; margin-top: .9rem; font-size: 1.1875rem; }
+.busca { display: flex; gap: .6rem; margin-top: 1.5rem; max-width: 34rem; }
+.busca input { flex: 1; min-width: 0; min-height: 52px; padding: 0 1rem; font: inherit; color: inherit; background: var(--campo); border: 1.5px solid var(--tinta-2); border-radius: 6px; }
+.busca button { min-height: 52px; padding: 0 1.5rem; font: 600 1.0625rem var(--texto); color: #15181c; background: var(--pintura); border: 0; border-radius: 6px; cursor: pointer; }
+
+/* La carretera: cuanto más a la derecha, más puede hacer el coche solo */
+.carretera { margin-top: clamp(2rem, 5vw, 3.25rem); background: var(--asfalto); color: var(--asfalto-tinta); }
+.carretera ol { display: grid; grid-template-columns: 1fr 1.15fr 1.15fr; }
+.tramo { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 0; padding-block: 1.5rem; }
+.tramo h3 { font-size: 1.5rem; font-weight: 600; }
+.tramo p { color: var(--asfalto-tinta-2); font-size: .9688rem; line-height: 1.35; margin-top: .2rem; max-width: 30ch; }
+.tramo ul { display: flex; flex-wrap: wrap; align-content: start; gap: 0 1.5rem; margin-top: 1.25rem; padding-top: 1rem; background: linear-gradient(90deg, var(--pintura) 60%, transparent 0) 0 0 / 58px 5px; background-repeat: round no-repeat; }
+.tramo a { display: inline-flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 .5rem; min-height: 44px; color: inherit; font-weight: 600; font-size: 1.125rem; text-decoration-color: #ffffff66; }
+.tramo a:hover { text-decoration-color: var(--pintura); }
+.tramo small { font-weight: 400; font-size: .9375rem; color: var(--asfalto-tinta-2); }
+.pie-carretera { padding-top: .9rem; }
+
+/* ---------- Secciones ---------- */
+.sec { padding-top: clamp(2.5rem, 6vw, 4.25rem); }
+.sec > .suave { margin-top: .4rem; max-width: 62ch; }
+
+.niveles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.5rem 1.25rem; margin-top: 1.5rem; }
+.niveles li { padding-top: .8rem; border-top: 5px solid var(--linea); }
+.niveles .sistema { border-color: var(--pintura); }
+.niveles b { display: block; font: 700 2.25rem/1 var(--rotulo); }
+.niveles strong { display: block; margin-top: .35rem; font-weight: 600; line-height: 1.25; }
+.niveles span { display: block; margin-top: .25rem; font-size: .9375rem; line-height: 1.4; color: var(--tinta-2); }
+
+.fechas { margin-top: 1rem; }
+.fechas li { display: grid; grid-template-columns: 10.5rem 1fr auto; gap: .2rem 1.5rem; align-items: baseline; padding-block: .85rem; border-top: 1px solid var(--linea); }
+.fechas time { font: 600 1.25rem var(--rotulo); }
+.estado { font-weight: 600; font-size: .9375rem; white-space: nowrap; }
+.estado::before { content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .45em; border-radius: 50%; background: currentColor; }
+.estado.previsto::before { background: none; border: 2px solid currentColor; }
+.estado.si { color: var(--si); }
+.estado.previsto { color: var(--previsto); }
+
+.accidentes { display: grid; grid-template-columns: auto 1fr; gap: 1rem 2.5rem; align-items: end; margin-top: 1.25rem; }
+.accidentes .suave { max-width: 52ch; }
+.cifra { font-size: clamp(4.5rem, 12vw, 7rem); line-height: .8; font-variant-numeric: tabular-nums; }
+
+.pie { margin-top: clamp(3rem, 7vw, 5rem); border-top: 1px solid var(--linea); padding-block: 1.5rem 2.5rem; }
+.pie ul { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.pie a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 62rem) {
+  .menu { display: none; }
+  .movil { display: block; margin-left: auto; position: relative; }
+  .movil summary { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .9rem; font-weight: 600; cursor: pointer; list-style: none; border: 1px solid #ffffff55; border-radius: 6px; }
+  .movil summary::-webkit-details-marker { display: none; }
+  .movil ul { position: absolute; right: 0; top: calc(100% + .5rem); z-index: 5; width: min(19rem, 82vw); padding: .5rem 1.25rem; background: var(--asfalto); border: 1px solid #ffffff33; border-radius: 6px; }
+  .movil ul a { display: flex; align-items: center; min-height: 48px; }
+  .niveles { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 44rem) {
+  .carretera ol { display: block; }
+  .tramo { display: block; position: relative; padding: 1.25rem 0 1rem 1.6rem; }
+  .tramo::before { content: ""; position: absolute; left: 0; top: 1.4rem; bottom: 0; width: 5px; background: repeating-linear-gradient(180deg, var(--pintura) 0 26px, transparent 26px 44px); }
+  .tramo ul { margin-top: .2rem; padding-top: 0; background: none; }
+  .niveles { grid-template-columns: 1fr; gap: 1rem; }
+  .niveles li { display: grid; grid-template-columns: 2.75rem 1fr; border-top: 0; padding: 0 0 0 .9rem; border-left: 5px solid var(--linea); }
+  .niveles b { grid-row: span 2; }
+  .niveles strong { margin-top: 0; }
+  .fechas li { grid-template-columns: 1fr auto; }
+  .fechas li p { grid-column: 1 / -1; grid-row: 2; }
+  .accidentes { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="cab"><div class="ancho">
+  <a class="marca" href="#"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M9 2h12l7 26H2z" fill="#4a525c"/><path d="M15 5v4M15 13v5M15 22v6" stroke="#ffc629" stroke-width="2.6"/></svg>AutoDrive Atlas</a>
+  <nav class="menu" aria-label="Principal">
+    <a href="#">Países</a><a href="#">Niveles</a><a href="#">Accidentes</a><a href="#">Quién responde</a><a href="#">Calendario</a>
+    <details class="mas"><summary>Más</summary><ul><li><a href="#">Coche, robotaxi o bus</a></li><li><a href="#">Preguntas frecuentes</a></li><li><a href="#">Glosario</a></li></ul></details>
+    <a href="#" lang="en" hreflang="en">English</a>
+  </nav>
+  <details class="movil"><summary>Menú</summary><ul><li><a href="#">Países</a></li><li><a href="#">Niveles</a></li><li><a href="#">Accidentes</a></li><li><a href="#">Quién responde</a></li><li><a href="#">Calendario</a></li><li><a href="#">Coche, robotaxi o bus</a></li><li><a href="#">Preguntas frecuentes</a></li><li><a href="#">Glosario</a></li><li><a href="#" lang="en" hreflang="en">English</a></li></ul></details>
+</div></header>
+
+<main>
+<section class="respuesta">
+  <div class="ancho">
+    <h1>¿Puede un coche conducir solo en mi país?</h1>
+    <p class="entrada suave">Depende del país. En cuatro de los nueve sitios que seguimos ya es legal, siempre con condiciones.</p>
+    <form class="busca" role="search"><input type="search" name="pais" aria-label="Escribe tu país" placeholder="Escribe tu país" list="paises"><button>Buscar</button></form>
+    <datalist id="paises"><option>España<option>Alemania<option>Francia<option>Reino Unido<option>Japón<option>China<option>Corea del Sur<option>Singapur<option>California</datalist>
+  </div>
+  <div class="carretera"><ol class="ancho">
+    <li class="tramo"><h3>Solo pruebas</h3><p>Con permiso especial, no para el público.</p>
+      <ul><li><a href="#">España</a></li><li><a href="#">Corea del Sur</a></li><li><a href="#">Singapur</a></li></ul></li>
+    <li class="tramo"><h3>Hay norma, pero aún no</h3><p>La ley existe y todavía no se puede usar.</p>
+      <ul><li><a href="#">Reino Unido <small>sin coches autorizados</small></a></li><li><a href="#">China <small>desde julio de 2027</small></a></li></ul></li>
+    <li class="tramo"><h3>Legal con condiciones</h3><p>En zonas, vías o flotas autorizadas.</p>
+      <ul><li><a href="#">Alemania</a></li><li><a href="#">Francia</a></li><li><a href="#">Japón</a></li><li><a href="#">California</a></li></ul></li>
+  </ol></div>
+  <p class="ancho pie-carretera nota suave">Comprobado en la norma oficial de cada sitio el 31 de diciembre de 2026. <a href="#">Ver las fuentes</a></p>
+</section>
+
+<section class="sec ancho">
+  <h2>Qué hace el coche y qué haces tú</h2>
+  <p class="suave">Los seis niveles de la escala SAE. Desde el 3, conduce el sistema.</p>
+  <ol class="niveles">
+    <li><b>0</b><strong>Conduces tú</strong><span>El coche, como mucho, avisa.</span></li>
+    <li><b>1</b><strong>Te ayuda en una cosa</strong><span>Mantiene la velocidad o el carril.</span></li>
+    <li><b>2</b><strong>Acelera, frena y gira</strong><span>Tú vigilas siempre.</span></li>
+    <li class="sistema"><b>3</b><strong>Conduce a ratos</strong><span>Debes poder coger el volante.</span></li>
+    <li class="sistema"><b>4</b><strong>Conduce en su zona</strong><span>Sin conductor, solo allí.</span></li>
+    <li class="sistema"><b>5</b><strong>Conduce en todas partes</strong><span>No hace falta nadie al volante.</span></li>
+  </ol>
+</section>
+
+<section class="sec ancho">
+  <h2>Lo próximo que cambia</h2>
+  <ol class="fechas">
+    <li><time datetime="2027-07-01">1 jul 2027</time><p><a href="#">China aplica su norma de seguridad</a> para los niveles 3 y 4 (GB 44721-2026).</p><span class="estado si">Confirmado</span></li>
+    <li><time datetime="2027-07">2.º semestre 2027</time><p><a href="#">Reino Unido desarrolla su ley</a> de vehículos automatizados de 2024.</p><span class="estado previsto">Previsto</span></li>
+    <li><time datetime="2027">Durante 2027</time><p><a href="#">España avanza con el programa ES-AV</a> de la DGT.</p><span class="estado previsto">Previsto</span></li>
+  </ol>
+</section>
+
+<section class="sec ancho">
+  <h2>Accidentes comunicados en Estados Unidos</h2>
+  <div class="accidentes"><p class="cifra">494</p><p class="suave">en octubre de 2026, con conducción asistida o autónoma. Es lo que los fabricantes comunican a la NHTSA: no dice quién tuvo la culpa. <a href="#">Ver mes a mes</a></p></div>
+</section>
+</main>
+
+<footer class="pie"><div class="ancho">
+  <ul><li><a href="#">Fuentes y estado de los datos</a></li><li><a href="#">Descargar datos</a></li><li><a href="#">Lectura fácil</a></li><li><a href="#">Aviso legal</a></li></ul>
+  <p class="nota suave">AutoDrive Atlas usa solo fuentes oficiales. No es asesoramiento legal.</p>
+</div></footer>
+</body>
+</html>
