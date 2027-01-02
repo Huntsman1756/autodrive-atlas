@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from datetime import date
@@ -113,6 +114,29 @@ class BuildStatusTest(unittest.TestCase):
         self.assertIn(ADS_URL, html)
         self.assertIn("Estado", html)
 
+    def test_estado_page_uses_the_shared_frame_and_has_no_page_css(self):
+        html = status.render_html(self.build())
+        self.assertIn('<header class="cab">', html)
+        self.assertIn('<nav class="menu"', html)
+        self.assertIn('<footer class="pie">', html)
+        self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html)
+        self.assertNotIn("<style", html)
+        self.assertIn("<h1>Estado de las fuentes</h1>", html)
+        # Los estados y las fechas se escriben en español, sin ISO a la vista.
+        self.assertIn("correcto", html)
+        self.assertIn('<time datetime="2026-01-01">01/01/2026</time>', html)
+        self.assertIsNone(re.search(r">\s*\d{4}-\d{2}-\d{2}", html))
+
+    def test_state_and_authority_labels_are_complete_in_both_languages(self):
+        self.assertEqual(set(status.STATE_LABELS["es"]), set(status.STATE_LABELS["en"]))
+        for state in ("ok", "stale", "down", "changed", "unknown"):
+            self.assertNotEqual(
+                status.STATE_LABELS["es"][state], status.STATE_LABELS["en"][state], state
+            )
+        self.assertEqual(status.authority_label("DGT (Spain)", "es"), "DGT (España)")
+        self.assertEqual(status.authority_label("DGT (Spain)", "en"), "DGT (Spain)")
+        self.assertEqual(status.authority_label("California DMV", "es"), "California DMV")
+
 
 class EstadoEndpointTest(unittest.TestCase):
     def setUp(self):
@@ -154,6 +178,29 @@ class EstadoEndpointTest(unittest.TestCase):
         self.assertNotIn("<script", body)
         self.assertIn("estado", body)
         self.assertIn("nhtsa", body)
+        self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', response.text)
+        self.assertIn('<nav class="menu"', response.text)
+        self.assertIn('<footer class="pie">', response.text)
+
+    def test_estado_pages_in_both_languages_use_the_frame(self):
+        for path, lang, current, state in (
+            ("/es/estado/", "es", "/es/estado/", "correcto"),
+            ("/en/estado/", "en", "/en/estado/", "correct"),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.text
+            self.assertIn(f'<html lang="{lang}">', html, path)
+            self.assertIn('<header class="cab">', html, path)
+            self.assertIn('<nav class="menu"', html, path)
+            self.assertIn('<footer class="pie">', html, path)
+            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+            self.assertNotIn("<style", html, path)
+            self.assertIn(f'<a href="{current}" aria-current="page">', html, path)
+            self.assertIn(state, html, path)
+            self.assertIn("unverified" if lang == "en" else "sin verificar", html, path)
+            self.assertIsNone(re.search(r">\s*\d{4}-\d{2}-\d{2}", html), path)
+
     def test_estado_json_counts_reports_without_same_incident_id(self):
         conn = storage.connect(self.db_path)
         try:

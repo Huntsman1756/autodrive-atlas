@@ -107,6 +107,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .entries li { padding: .75rem 0; border-bottom: 1px solid var(--linea); }
 .entries li:last-child { border-bottom: 0; }
 .cell-label { display: none; }
+.state-ok { color: var(--si); }
+.state-stale, .state-changed { color: var(--previsto); }
+.state-down { color: var(--no); }
+.state-unknown { color: var(--tinta-2); }
 .monthly { border-top: 1px solid var(--linea); margin-top: 2rem; padding-top: 1rem; }
 .fresh { display: block; margin-top: .25rem; color: var(--tinta-2); font-size: .9375rem; }
 a.fresh { text-decoration: underline; text-underline-offset: 2px; }

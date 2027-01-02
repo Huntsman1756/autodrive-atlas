@@ -12,29 +12,132 @@ from datetime import UTC, date, datetime
 from html import escape
 from typing import Any
 
-from app import collector, storage
+from app import collector, marco, storage
 from app.catalog import Catalog, load_catalog
 
 FRESH_AFTER_DAYS = 30
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 STATE_LABELS = {
-    "ok": "correcto",
-    "stale": "frescura caducada",
-    "down": "fuente caída",
-    "changed": "documento oficial cambiado",
-    "unknown": "sin verificar",
+    "es": {
+        "ok": "correcto",
+        "stale": "frescura caducada",
+        "down": "fuente caída",
+        "changed": "documento oficial cambiado",
+        "unknown": "sin verificar",
+    },
+    "en": {
+        "ok": "correct",
+        "stale": "stale",
+        "down": "source down",
+        "changed": "official document changed",
+        "unknown": "unverified",
+    },
+}
+OVERALL_LABELS = {
+    "es": {"ok": "correcto", "alert": "con alertas"},
+    "en": {"ok": "OK", "alert": "with alerts"},
+}
+# Official authority names as they are shown; the source name itself never changes.
+AUTHORITY_LABELS: dict[str, dict[str, str]] = {
+    "es": {
+        "DGT (Spain)": "DGT (España)",
+        "Legifrance (France)": "Legifrance (Francia)",
+        "MLIT (Japan)": "MLIT (Japón)",
+        "NPA (Japan)": "NPA (Japón)",
+        "MOLIT (South Korea)": "MOLIT (Corea del Sur)",
+        "LTA (Singapore)": "LTA (Singapur)",
+        "Department for Transport / CCAV (UK)": "Department for Transport / CCAV (Reino Unido)",
+        "UK Parliament / legislation.gov.uk": "Parlamento del Reino Unido / legislation.gov.uk",
+        "European Union (EUR-Lex)": "Unión Europea (EUR-Lex)",
+        "NHTSA (US Federal)": "NHTSA (EEUU federal)",
+        "ITC (United Arab Emirates)": "ITC (Emiratos Árabes Unidos)",
+    },
+    "en": {},
+}
+COLLECTOR_LABELS: dict[str, dict[str, str]] = {
+    collector.NHTSA_SGO_URLS[0]: {
+        "es": "NHTSA SGO — informes de incidentes ADS",
+        "en": "NHTSA SGO — ADS crash reports",
+    },
+    collector.NHTSA_SGO_URLS[1]: {
+        "es": "NHTSA SGO — informes de incidentes ADAS",
+        "en": "NHTSA SGO — ADAS crash reports",
+    },
 }
 COLLECTOR_NAMES: dict[str, str] = {
-    collector.NHTSA_SGO_URLS[0]: "NHTSA SGO — informes de incidentes ADS",
-    collector.NHTSA_SGO_URLS[1]: "NHTSA SGO — informes de incidentes ADAS",
+    url: labels["es"] for url, labels in COLLECTOR_LABELS.items()
 }
-STYLE = """<style>
-body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #111; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; font-size: .95rem; }
-.state-down, .state-stale { color: #a40000; font-weight: 600; }
-.state-ok { color: #0a6b0a; }
-</style>"""
+TEXT: dict[str, dict[str, str]] = {
+    "es": {
+        "status_title": "Estado de las fuentes — AutoDrive Atlas",
+        "heading": "Estado de las fuentes",
+        "overall": "Estado general",
+        "updated": "Actualizado",
+        "generated": "Generado",
+        "max_freshness": "Frescura máxima",
+        "days": "días",
+        "source": "Fuente",
+        "authority": "Autoridad",
+        "url": "URL",
+        "last_verification": "Última verificación",
+        "days_column": "Días",
+        "state": "Estado",
+        "alerts": "Alertas",
+        "no_alerts": "Sin alertas: todas las fuentes están dentro del plazo de frescura.",
+    },
+    "en": {
+        "status_title": "Source status — AutoDrive Atlas",
+        "heading": "Source status",
+        "overall": "Overall status",
+        "updated": "Updated",
+        "source": "Source",
+        "last_verification": "Last verification",
+        "state": "State",
+    },
+}
+MONTHS_EN = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
+
+def authority_label(name: str, lang: str = "es") -> str:
+    """How an official authority is shown in each language."""
+    return AUTHORITY_LABELS.get(lang, {}).get(name, name)
+
+
+def source_label(source: dict[str, Any], lang: str = "es") -> str:
+    labels = COLLECTOR_LABELS.get(source["url"])
+    return labels[lang] if labels else authority_label(source["authority"], lang)
+
+
+def _display_date(value: str | None, lang: str = "es", with_time: bool = False) -> str:
+    if not value:
+        return "—"
+    match = re.fullmatch(
+        r"(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2})?(?:[+-]\d{2}:?\d{2}|Z)?)?",
+        value,
+    )
+    if not match:
+        return value
+    year, month, day, hour, minute = match.groups()
+    shown = (
+        f"{day}/{month}/{year}"
+        if lang == "es"
+        else f"{int(day)} {MONTHS_EN[int(month) - 1]} {year}"
+    )
+    if with_time and hour and minute:
+        return f"{shown} {hour}:{minute} UTC"
+    return shown
+
+
+def _time_cell(value: str | None, lang: str = "es", with_time: bool = False) -> str:
+    if not value:
+        return "—"
+    return (
+        f'<time datetime="{escape(value)}">'
+        f"{escape(_display_date(value, lang, with_time))}</time>"
+    )
 
 
 def slugify(value: str) -> str:
@@ -188,19 +291,51 @@ def build_status(
     }
 
 
+def render_status(payload: dict[str, Any], lang: str = "es") -> str:
+    """Source status page in Spanish and English (/es/estado/, /en/estado/)."""
+    from app import web
+
+    text = TEXT[lang]
+    rows = "".join(
+        "<tr>"
+        f'<th scope="row">{escape(source_label(source, lang))}</th>'
+        f"<td>{_time_cell(source['last_verified_at'], lang)}</td>"
+        f'<td class="state-{escape(source["state"])}">'
+        f"{escape(STATE_LABELS[lang][source['state']])}</td>"
+        "</tr>"
+        for source in payload["sources"]
+    )
+    body = (
+        f'<p class="lead">{escape(text["overall"])}: '
+        f'<strong>{escape(OVERALL_LABELS[lang][payload["status"]])}</strong> · '
+        f'{escape(text["updated"])}: '
+        f'{_time_cell(payload["generated_at"], lang, with_time=True)}</p>\n'
+        '<div class="table-wrap"><table>\n<thead><tr>'
+        f'<th scope="col">{escape(text["source"])}</th>'
+        f'<th scope="col">{escape(text["last_verification"])}</th>'
+        f'<th scope="col">{escape(text["state"])}</th></tr></thead>\n'
+        f"<tbody>{rows}</tbody>\n</table></div>"
+    )
+    return web.render_page(
+        title=text["status_title"], body=body, lang=lang, paths=web.page_paths("status")
+    )
+
+
 def render_html(payload: dict[str, Any]) -> str:
-    """Server-rendered status page, readable without JavaScript."""
+    """Server-rendered Spanish status page at /estado, readable without JavaScript."""
+    text = TEXT["es"]
     rows = []
     for source in payload["sources"]:
         days = source["days_since_verified"]
+        state = source["state"]
         rows.append(
             "<tr>"
-            f"<td>{escape(source['name'])}</td>"
-            f"<td>{escape(source['authority'])}</td>"
+            f'<th scope="row">{escape(source_label(source))}</th>'
+            f"<td>{escape(authority_label(source['authority']))}</td>"
             f"<td>{escape(source['url'])}</td>"
-            f"<td>{escape(source['last_verified_at'] or '—')}</td>"
-            f"<td>{'—' if days is None else days}</td>"
-            f"<td class=\"state-{escape(source['state'])}\">{escape(STATE_LABELS[source['state']])}</td>"
+            f"<td>{_time_cell(source['last_verified_at'])}</td>"
+            f'<td class="num">{"—" if days is None else days}</td>'
+            f'<td class="state-{escape(state)}">{escape(STATE_LABELS["es"][state])}</td>'
             "</tr>"
         )
     if payload["alerts"]:
@@ -208,22 +343,30 @@ def render_html(payload: dict[str, Any]) -> str:
             f"<li><strong>{escape(alert['source'])}</strong>: {escape(alert['detail'])}</li>"
             for alert in payload["alerts"]
         )
-        alerts_html = f"<h2>Alertas</h2><ul>{items}</ul>"
+        alerts_html = f"<h2>{escape(text['alerts'])}</h2><ul>{items}</ul>"
     else:
-        alerts_html = "<p>Sin alertas: todas las fuentes están dentro del plazo de frescura.</p>"
-    return (
-        "<!doctype html>\n"
-        '<html lang="es">\n<head>\n<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        "<title>Estado de las fuentes — AutoDrive Atlas</title>\n"
-        f"{STYLE}\n</head>\n<body>\n"
-        "<h1>Estado de las fuentes</h1>\n"
-        f"<p>Estado general: <strong>{escape(payload['status'])}</strong> · "
-        f"Generado: {escape(payload['generated_at'])} · "
-        f"Frescura máxima: {payload['fresh_after_days']} días</p>\n"
+        alerts_html = f"<p>{escape(text['no_alerts'])}</p>"
+    body = (
+        f'<p class="lead">{escape(text["overall"])}: '
+        f'<strong>{escape(OVERALL_LABELS["es"][payload["status"]])}</strong> · '
+        f'{escape(text["generated"])}: {_time_cell(payload["generated_at"], with_time=True)} · '
+        f'{escape(text["max_freshness"])}: {payload["fresh_after_days"]} {escape(text["days"])}</p>\n'
         f"{alerts_html}\n"
-        "<table>\n<thead><tr><th>Fuente</th><th>Autoridad</th><th>URL</th>"
-        "<th>Última verificación</th><th>Días</th><th>Estado</th></tr></thead>\n<tbody>\n"
+        '<div class="table-wrap"><table>\n<thead><tr>'
+        f'<th scope="col">{escape(text["source"])}</th>'
+        f'<th scope="col">{escape(text["authority"])}</th>'
+        f'<th scope="col">{escape(text["url"])}</th>'
+        f'<th scope="col">{escape(text["last_verification"])}</th>'
+        f'<th class="num" scope="col">{escape(text["days_column"])}</th>'
+        f'<th scope="col">{escape(text["state"])}</th></tr></thead>\n<tbody>\n'
         + "\n".join(rows)
-        + "\n</tbody>\n</table>\n</body>\n</html>\n"
+        + "\n</tbody>\n</table></div>"
+    )
+    return marco.render_marco(
+        title=text["status_title"],
+        current="",
+        body=body,
+        lang="es",
+        paths={"es": "/estado", "en": marco.PAGES["status"]["en"]},
+        heading=text["heading"],
     )
