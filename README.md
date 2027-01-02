@@ -52,8 +52,8 @@ Los ficheros del repo `data/catalog.json`, `data/calendar_2027.json`,
 | `robotaxi_comercial` | `true` si hay robotaxi sin conductor comercial en servicio |
 | `fuente_oficial` | URL del documento u organismo oficial que respalda la fila |
 
-En `/estado.json` cada fuente trae `id`, `name`, `authority`, `url`, `kind`,
-`last_verified_at`, `last_check` y `state` (`ok`, `stale`, `down` o `unknown`); arriba del
+En `/estado.json` (y su alias `/status.json`) cada fuente trae `id`, `name`, `authority`, `url`, `kind`,
+`last_verified_at`, `last_check` y `state` (`ok`, `stale`, `down`, `changed` o `unknown`); arriba del
 todo van `status` (`ok` o `alert`), `generated_at`, `fresh_after_days` y `alerts`. Cada
 registro de `/api/v1/records` trae `payload` (el informe oficial tal cual) y `provenance`
 (`source_url`, `authority`, `verified_at`, `license` y `evidence_hash`).

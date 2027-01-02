@@ -45,7 +45,13 @@ def health() -> dict[str, str]:
 
 @app.get("/estado.json")
 def estado_json(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> dict[str, object]:
-    """Machine-readable source status with freshness and outage alerts."""
+    """Machine-readable source status with freshness, outage and changed-document alerts."""
+    return status.build_status(conn)
+
+
+@app.get("/status.json")
+def status_json(conn: Annotated[sqlite3.Connection, Depends(get_conn)]) -> dict[str, object]:
+    """Alias of /estado.json, alongside the rest of official sources."""
     return status.build_status(conn)
 
 

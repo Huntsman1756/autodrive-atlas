@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS source_checks (
     url TEXT NOT NULL,
     checked_at TEXT NOT NULL,
     ok INTEGER NOT NULL,
-    error TEXT NOT NULL DEFAULT ''
+    error TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '{}'
 );
 """
 
@@ -52,6 +53,10 @@ def connect(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(source_checks)")}
+    if "details" not in columns:
+        conn.execute("ALTER TABLE source_checks ADD COLUMN details TEXT NOT NULL DEFAULT '{}'")
+        conn.commit()
     return conn
 
 
@@ -172,22 +177,40 @@ def list_records(conn: sqlite3.Connection, *, limit: int = -1, offset: int = 0) 
 
 
 def record_source_check(
-    conn: sqlite3.Connection, url: str, ok: bool, error: str = "", checked_at: str | None = None
+    conn: sqlite3.Connection,
+    url: str,
+    ok: bool,
+    error: str = "",
+    checked_at: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> None:
-    """Record one collector fetch outcome so /estado can alert on a fallen source."""
+    """Record one source check outcome so /estado can alert on a fallen or changed source."""
     conn.execute(
-        "INSERT INTO source_checks (url, checked_at, ok, error) VALUES (?, ?, ?, ?)",
-        (url, checked_at or datetime.now(UTC).isoformat(timespec="seconds"), 1 if ok else 0, str(error)),
+        "INSERT INTO source_checks (url, checked_at, ok, error, details) VALUES (?, ?, ?, ?, ?)",
+        (
+            url,
+            checked_at or datetime.now(UTC).isoformat(timespec="seconds"),
+            1 if ok else 0,
+            str(error),
+            json.dumps(details or {}, ensure_ascii=False, sort_keys=True),
+        ),
     )
     conn.commit()
 
 
 def latest_source_checks(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
     """Latest recorded check per source URL, keyed by URL."""
-    rows = conn.execute("SELECT id, url, checked_at, ok, error FROM source_checks ORDER BY checked_at, id").fetchall()
+    rows = conn.execute(
+        "SELECT id, url, checked_at, ok, error, details FROM source_checks ORDER BY checked_at, id"
+    ).fetchall()
     latest: dict[str, dict[str, Any]] = {}
     for row in rows:
-        latest[row["url"]] = {"checked_at": row["checked_at"], "ok": bool(row["ok"]), "error": row["error"]}
+        latest[row["url"]] = {
+            "checked_at": row["checked_at"],
+            "ok": bool(row["ok"]),
+            "error": row["error"],
+            "details": json.loads(row["details"] or "{}"),
+        }
     return latest
 
 
@@ -198,6 +221,23 @@ def count_reports_without_incident_id(conn: sqlite3.Connection) -> int:
         (REPORT_KIND,),
     ).fetchone()
     return int(row[0])
+
+
+def source_check_history(conn: sqlite3.Connection, url: str) -> list[dict[str, Any]]:
+    """Every recorded check for one URL, oldest first, so previous provenance is not lost."""
+    rows = conn.execute(
+        "SELECT checked_at, ok, error, details FROM source_checks WHERE url = ? ORDER BY checked_at, id",
+        (url,),
+    ).fetchall()
+    return [
+        {
+            "checked_at": row["checked_at"],
+            "ok": bool(row["ok"]),
+            "error": row["error"],
+            "details": json.loads(row["details"] or "{}"),
+        }
+        for row in rows
+    ]
 
 
 def last_verified_at(conn: sqlite3.Connection, url: str) -> str | None:
