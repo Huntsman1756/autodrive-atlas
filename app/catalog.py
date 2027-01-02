@@ -33,6 +33,15 @@ JURISDICTION_REGION: dict[str, str] = {
     "US-CA": "us",
 }
 REQUIRED_JURISDICTIONS = frozenset(JURISDICTION_REGION)
+# Country ISO codes whose rules live under one or more catalog jurisdictions.
+COUNTRY_JURISDICTIONS: dict[str, tuple[str, ...]] = {
+    "GB": ("UK",),
+    "US": ("US-CA", "US-FED"),
+}
+
+
+def jurisdictions_for_country(code: str) -> tuple[str, ...]:
+    return COUNTRY_JURISDICTIONS.get(code, (code,))
 SAE_LEVELS = frozenset({"L0", "L1", "L2", "L3", "L4", "L5"})
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
