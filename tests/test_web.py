@@ -15,7 +15,7 @@ import httpx
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from app import main, share, storage, web
+from app import main, marco, share, storage, web
 from app.calendar import DEFAULT_CALENDAR_PATH, cargar_calendario
 from app.catalog import DEFAULT_CATALOG_PATH, CatalogEntry
 from app.comparador import DEFAULT_COMPARADOR_PATH, cargar_comparador
@@ -37,7 +37,7 @@ STYLE_CSS = (ROOT / "app" / "static" / "estilo.css").read_text(encoding="utf-8")
 
 def with_css(html: str) -> str:
     return html.replace(
-        '<link rel="stylesheet" href="/static/estilo.css">',
+        f'<link rel="stylesheet" href="{marco.STYLESHEET}">',
         f"<style>{STYLE_CSS}</style>",
     )
 
@@ -352,10 +352,27 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertIn(token, css.text, token)
         for path in ("/es/", "/es/mapa/"):
             html = self.client.get(path).text
-            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html)
+            self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html)
             self.assertNotIn("<style", html)
             self.assertNotIn("<script src", html)
             self.assertNotIn("@import", html)
+
+    def test_end_to_end_home_publishes_the_fingerprinted_stylesheet(self):
+        # Real route → published HTML → CSS request, with its cache header.
+        html = self.client.get("/").text
+        link = re.search(r'<link rel="stylesheet" href="(/static/estilo\.css\?v=[0-9a-f]{12})">', html)
+        self.assertIsNotNone(link)
+        self.assertEqual(link.group(1), marco.STYLESHEET)
+        self.assertIn(">Menú<", html)
+        self.assertIn("Lectura fácil", html)
+        self.assertIn('<footer class="pie">', html)
+        css = self.client.get(link.group(1))
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("text/css", css.headers["content-type"])
+        self.assertEqual(css.headers["cache-control"], "public, max-age=31536000, immutable")
+        for family in ("barlow-400", "barlow-condensed-700"):
+            self.assertRegex(css.text, rf"url\(fonts/{family}\.woff2\?v=[0-9a-f]{{12}}\)")
+        self.assertIn("Estado", self.client.get("/estado").text)
 
     def test_map_verified_source_seal_uses_native_popover_and_official_link(self):
         html = self.client.get("/es/mapa/").text
@@ -691,7 +708,7 @@ class WebSpanishPagesTest(unittest.TestCase):
             self.assertIn('<details class="movil"><summary>', html, path)
             self.assertIn('<main class="ancho">', html, path)
             self.assertIn('<footer class="pie">', html, path)
-            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+            self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html, path)
             self.assertNotIn("<style", html, path)
             self.assertNotIn("<script src", html, path)
         self.assertIn('<a href="/es/mapa/" aria-current="page">', self.client.get("/es/mapa/").text)
@@ -1088,7 +1105,7 @@ class MigratedPagesTest(unittest.TestCase):
             self.assertIn('<nav class="menu"', html, path)
             self.assertIn('<details class="movil"><summary>', html, path)
             self.assertIn('<footer class="pie">', html, path)
-            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+            self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html, path)
             self.assertNotIn("<style", html, path)
             if current:
                 self.assertIn(current, html, path)
@@ -1108,7 +1125,7 @@ class MigratedPagesTest(unittest.TestCase):
             self.assertIn('<header class="cab">', html, path)
             self.assertIn('<nav class="menu"', html, path)
             self.assertIn('<footer class="pie">', html, path)
-            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+            self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html, path)
 
     def test_method_and_server_errors_use_the_same_frame(self):
         response = self.client.post("/es/")

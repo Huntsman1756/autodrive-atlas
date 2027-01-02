@@ -33,7 +33,27 @@ def get_conn():
 
 
 app.include_router(web.build_router(get_conn))
-app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")
+
+
+class LongCacheStatic(StaticFiles):
+    """Static assets keep a long cache; the fingerprinted URL makes it immutable, and
+    estilo.css is served with the version of each font baked in."""
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        cache = "public, max-age=31536000, immutable" if scope.get("query_string") else "public, max-age=31536000"
+        if str(full_path).endswith(".css"):
+            return Response(
+                marco.stylesheet_text(),
+                media_type="text/css",
+                status_code=status_code,
+                headers={"Cache-Control": cache},
+            )
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        response.headers["Cache-Control"] = cache
+        return response
+
+
+app.mount("/static", LongCacheStatic(directory=Path(__file__).resolve().parent / "static"), name="static")
 
 
 def _error_lang(path: str) -> str:

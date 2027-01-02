@@ -180,7 +180,7 @@ class MarcoErrorTest(unittest.TestCase):
             self.assertIn('<header class="cab">', html)
             self.assertIn('<nav class="menu"', html)
             self.assertIn('<footer class="pie">', html)
-            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html)
+            self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html)
             self.assertNotIn("aria-current", html)
 
     def test_other_errors_show_a_generic_message(self):
@@ -212,7 +212,7 @@ class MarcoLanguageTest(unittest.TestCase):
     def test_page_links_stylesheet_and_language(self):
         html = render("es")
         self.assertIn('<html lang="es">', html)
-        self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html)
+        self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html)
         self.assertIn('<main class="ancho">', html)
         self.assertEqual(html.count("<h1>"), 1)
 
