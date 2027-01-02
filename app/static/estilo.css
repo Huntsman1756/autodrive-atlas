@@ -1,0 +1,66 @@
+/* Estilo común de AutoDrive Atlas. Copiado de docs/maqueta/portada.html. */
+@font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(fonts/barlow-400.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(fonts/barlow-600.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(fonts/barlow-condensed-600.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(fonts/barlow-condensed-700.woff2) format("woff2"); }
+
+/* ---------- Tokens: los únicos colores y medidas de la web ---------- */
+:root {
+  color-scheme: light dark;
+  --fondo: light-dark(#f7f7f4, #121417);
+  --tinta: light-dark(#15181c, #eceef0);
+  --tinta-2: light-dark(#4a525c, #a9b1ba);
+  --linea: light-dark(#dcdcd5, #2c3238);
+  --enlace: light-dark(#0b57b0, #7db4f5);
+  --campo: light-dark(#ffffff, #1b1f24);
+  --asfalto: light-dark(#23272e, #1d2127);
+  --asfalto-tinta: #f4f4f1;
+  --asfalto-tinta-2: #b9c0c8;
+  --pintura: #ffc629;
+  --si: light-dark(#18794e, #5cc995);
+  --previsto: light-dark(#8a5200, #f0b454);
+  --texto: Barlow, system-ui, sans-serif;
+  --rotulo: "Barlow Condensed", Barlow, system-ui, sans-serif;
+  --ancho: 72rem;
+  --margen: clamp(1rem, 4vw, 2.5rem);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font: 400 1.0625rem/1.55 var(--texto); }
+a { color: var(--enlace); text-underline-offset: .18em; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, .marca, .tramo h3, .cifra { font-family: var(--rotulo); font-weight: 700; line-height: 1.08; text-wrap: balance; }
+h1 { font-size: clamp(2.25rem, 6.4vw, 4rem); max-width: 24ch; }
+h2 { font-size: clamp(1.6rem, 3.4vw, 2.15rem); }
+:focus-visible { outline: 3px solid var(--enlace); outline-offset: 3px; }
+.ancho { max-width: var(--ancho); margin-inline: auto; padding-inline: var(--margen); }
+.suave { color: var(--tinta-2); }
+.nota { font-size: .9375rem; }
+
+/* ---------- Cabecera: marca, cinco secciones y «Más» ---------- */
+.cab { background: var(--asfalto); color: var(--asfalto-tinta); }
+.cab .ancho { display: flex; align-items: center; min-height: 4rem; }
+.cab a { color: inherit; text-decoration: none; }
+.cab :focus-visible, .carretera :focus-visible { outline-color: var(--pintura); }
+.marca { display: inline-flex; align-items: center; gap: .6rem; font-size: 1.4rem; min-height: 44px; white-space: nowrap; }
+.menu { display: flex; align-items: center; gap: 1.35rem; margin-left: auto; }
+.menu a, .menu summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--asfalto-tinta-2); cursor: pointer; }
+.menu a:hover, .menu summary:hover, .menu [aria-current] { color: var(--asfalto-tinta); }
+.menu [aria-current] { box-shadow: inset 0 -3px 0 var(--pintura); }
+.mas { position: relative; }
+.mas ul { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 15rem; padding: .5rem 1rem; background: var(--asfalto); border-radius: 0 0 6px 6px; }
+.movil { display: none; }
+
+/* ---------- Pie ---------- */
+.pie { margin-top: clamp(3rem, 7vw, 5rem); border-top: 1px solid var(--linea); padding-block: 1.5rem 2.5rem; }
+.pie ul { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.pie a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 62rem) {
+  .menu { display: none; }
+  .movil { display: block; margin-left: auto; position: relative; }
+  .movil summary { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .9rem; font-weight: 600; cursor: pointer; list-style: none; border: 1px solid #ffffff55; border-radius: 6px; }
+  .movil summary::-webkit-details-marker { display: none; }
+  .movil ul { position: absolute; right: 0; top: calc(100% + .5rem); z-index: 5; width: min(19rem, 82vw); padding: .5rem 1.25rem; background: var(--asfalto); border: 1px solid #ffffff33; border-radius: 6px; }
+  .movil ul a { display: flex; align-items: center; min-height: 48px; }
+}
