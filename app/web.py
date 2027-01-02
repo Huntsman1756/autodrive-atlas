@@ -157,6 +157,11 @@ TEXT = {
         "accidents_month": "Mes",
         "accidents_lead": "Incidentes notificados a la NHTSA en sus informes SGO, separados por nivel de automatización.",
         "accidents_totals": "Los informes SGO de la NHTSA registran {adas} incidentes con conducción asistida (ADAS) y {ads} con conducción autónoma (ADS).",
+        "accidents_totals_adas": "Los informes SGO de la NHTSA registran {n} incidentes con conducción asistida (ADAS).",
+        "accidents_totals_ads": "Los informes SGO de la NHTSA registran {n} incidentes con conducción autónoma (ADS).",
+        "accidents_section": "Evolución mensual de accidentes",
+        "accidents_csv": "Descargar CSV (mes, nivel, incidentes)",
+        "accidents_caption_level": "Incidentes mensuales notificados a la NHTSA con {level}",
         "accidents_chart_aria": "Gráfica de barras: incidentes mensuales notificados a la NHTSA con conducción asistida (ADAS) frente a conducción autónoma (ADS). Los mismos datos están en la tabla siguiente.",
         "accidents_table_caption": "Incidentes mensuales notificados a la NHTSA con conducción asistida (ADAS) y con conducción autónoma (ADS)",
         "accidents_empty": "Sin datos todavía.",
@@ -289,6 +294,11 @@ TEXT = {
         "accidents_month": "Month",
         "accidents_lead": "Crashes reported to NHTSA in its SGO reports, split by automation level.",
         "accidents_totals": "NHTSA SGO reports record {adas} crashes involving assisted driving (ADAS) and {ads} involving autonomous driving (ADS).",
+        "accidents_totals_adas": "NHTSA SGO reports record {n} crashes involving assisted driving (ADAS).",
+        "accidents_totals_ads": "NHTSA SGO reports record {n} crashes involving autonomous driving (ADS).",
+        "accidents_section": "Monthly crash trend",
+        "accidents_csv": "Download CSV (month, level, incidents)",
+        "accidents_caption_level": "Monthly crashes reported to NHTSA involving {level}",
         "accidents_chart_aria": "Bar chart: monthly crashes reported to NHTSA involving assisted driving (ADAS) versus autonomous driving (ADS). The same figures are in the table below.",
         "accidents_table_caption": "Monthly crashes reported to NHTSA involving assisted driving (ADAS) and autonomous driving (ADS)",
         "accidents_empty": "No data yet.",
@@ -1329,40 +1339,50 @@ def _month_label(month: str, lang: str, short: bool = False) -> str:
     return f"{name[:3]} {year}" if short else f"{name} de {year}"
 
 
-def _accident_counts(records: Any) -> tuple[list[dict[str, Any]], dict[str, int], str]:
+def _accident_level(value: str) -> str:
+    return {"ads": "ADS", "adas": "ADAS"}.get((value or "").strip().lower(), "")
+
+
+def _accident_counts(
+    records: Any, level: str = ""
+) -> tuple[list[dict[str, Any]], dict[str, int], str]:
     """Distinct incidents per month and automation level (ADS vs ADAS)."""
     from app import collector, share
 
     per_month: dict[str, dict[str, set[str]]] = {}
-    totals: dict[str, set[str]] = {"ADAS": set(), "ADS": set()}
     verified_at = ""
     for record in records:
         payload = record.get("payload", {})
         verified_at = max(verified_at, str(record.get("verified_at") or ""))
         month = share._month(record, "Incident Date")
-        level = str(payload.get("Automation Level") or "").strip().upper()
-        if not month or level not in totals:
+        record_level = str(payload.get("Automation Level") or "").strip().upper()
+        if not month or record_level not in {"ADAS", "ADS"}:
+            continue
+        if level and record_level != level:
             continue
         incident = str(
             payload.get(collector.SAME_INCIDENT_ID) or payload.get(collector.REPORT_ID) or ""
         ).strip()
         if not incident:
             continue
-        per_month.setdefault(month, {"ADAS": set(), "ADS": set()})[level].add(incident)
-        totals[level].add(incident)
+        per_month.setdefault(month, {"ADAS": set(), "ADS": set()})[record_level].add(incident)
+    months = sorted(per_month)
     rows = [
         {
             "month": month,
             "adas": len(per_month[month]["ADAS"]),
             "ads": len(per_month[month]["ADS"]),
         }
-        for month in sorted(per_month)[-12:]
+        for month in months
     ]
-    return rows, {level: len(ids) for level, ids in totals.items()}, verified_at
+    totals = {
+        name: sum(len(per_month[month][name]) for month in months) for name in ("ADAS", "ADS")
+    }
+    return rows, totals, verified_at
 
 
 def _accidents_svg(
-    rows: list[dict[str, Any]], lang: str, text: dict[str, Any]
+    rows: list[dict[str, Any]], lang: str, text: dict[str, Any], level: str = ""
 ) -> str:
     width, height = 640, 240
     left, right, top, bottom = 44, 12, 18, 34
@@ -1379,6 +1399,8 @@ def _accidents_svg(
         for index, row in enumerate(rows):
             center = left + group * (index + 0.5)
             for key, bars, offset in (("adas", adas_bars, -(bar + 1)), ("ads", ads_bars, 1)):
+                if level and key.upper() != level:
+                    continue
                 h = round(row[key] / max_value * plot, 1)
                 bars.append(
                     f'<rect x="{round(center + offset, 1)}" y="{round(baseline - h, 1)}"'
@@ -1400,8 +1422,8 @@ def _accidents_svg(
         ' stroke="var(--border-strong)" stroke-width="1"/>'
     )
     series = (
-        f'<g fill="var(--cat-1)"><title>{escape(text["accidents_adas"])}</title>{"".join(adas_bars)}</g>'
-        f'<g fill="var(--cat-2)"><title>{escape(text["accidents_ads"])}</title>{"".join(ads_bars)}</g>'
+        ("" if level == "ADS" else f'<g fill="var(--cat-1)"><title>{escape(text["accidents_adas"])}</title>{"".join(adas_bars)}</g>')
+        + ("" if level == "ADAS" else f'<g fill="var(--cat-2)"><title>{escape(text["accidents_ads"])}</title>{"".join(ads_bars)}</g>')
     )
     return (
         f'<svg class="accidents-chart" viewBox="0 0 {width} {height}" role="img"'
@@ -1411,40 +1433,60 @@ def _accidents_svg(
     )
 
 
-def render_accidents(records: Any, lang: str = "es") -> str:
+def render_accidents(records: Any, lang: str = "es", nivel: str = "") -> str:
     """Monthly ADS vs ADAS crash evolution: server SVG plus the equivalent table."""
     from app import collector
 
     text = TEXT[lang]
-    rows, totals, verified_at = _accident_counts(records)
-    totals_line = text["accidents_totals"].format(
-        adas=f'<strong>{totals["ADAS"]}</strong>', ads=f'<strong>{totals["ADS"]}</strong>'
-    )
-    key = (
-        '<p class="chart-key">'
-        f'<span class="key-adas">{escape(text["accidents_adas"])}</span>'
-        f'<span class="key-ads">{escape(text["accidents_ads"])}</span></p>'
+    selected = _accident_level(nivel)
+    all_rows, totals, verified_at = _accident_counts(records, selected)
+    rows = all_rows[-12:]
+    if selected == "ADS":
+        totals_line = text["accidents_totals_ads"].format(n=f'<strong>{totals["ADS"]}</strong>')
+    elif selected == "ADAS":
+        totals_line = text["accidents_totals_adas"].format(n=f'<strong>{totals["ADAS"]}</strong>')
+    else:
+        totals_line = text["accidents_totals"].format(
+            adas=f'<strong>{totals["ADAS"]}</strong>', ads=f'<strong>{totals["ADS"]}</strong>'
+        )
+    key_parts = []
+    if selected != "ADS":
+        key_parts.append(f'<span class="key-adas">{escape(text["accidents_adas"])}</span>')
+    if selected != "ADAS":
+        key_parts.append(f'<span class="key-ads">{escape(text["accidents_ads"])}</span>')
+    key = f'<p class="chart-key">{"".join(key_parts)}</p>'
+    columns = [("adas", text["accidents_adas"]), ("ads", text["accidents_ads"])]
+    if selected:
+        columns = [col for col in columns if col[0].upper() == selected]
+    caption = (
+        text["accidents_caption_level"].format(level=columns[0][1])
+        if selected
+        else text["accidents_table_caption"]
     )
     if rows:
         table_rows = "".join(
             "<tr>"
             f'<th scope="row">{escape(_month_label(row["month"], lang))}</th>'
-            f'<td><span class="cell-label">{escape(text["accidents_adas"])}</span>{row["adas"]}</td>'
-            f'<td><span class="cell-label">{escape(text["accidents_ads"])}</span>{row["ads"]}</td>'
-            "</tr>"
+            + "".join(
+                f'<td><span class="cell-label">{escape(label)}</span>{row[key_]}</td>'
+                for key_, label in columns
+            )
+            + "</tr>"
             for row in rows
         )
     else:
-        table_rows = f'<tr><td colspan="3">{escape(text["accidents_empty"])}</td></tr>'
+        table_rows = (
+            f'<tr><td colspan="{len(columns) + 1}">{escape(text["accidents_empty"])}</td></tr>'
+        )
     table = (
         '<div class="table-wrap stack"><table>'
-        f'<caption class="sr-only">{escape(text["accidents_table_caption"])}</caption>'
+        f'<caption class="sr-only">{escape(caption)}</caption>'
         f'<thead><tr><th scope="col">{escape(text["accidents_month"])}</th>'
-        f'<th scope="col">{escape(text["accidents_adas"])}</th>'
-        f'<th scope="col">{escape(text["accidents_ads"])}</th></tr></thead>'
-        f'<tbody>{table_rows}</tbody></table></div>'
+        + "".join(f'<th scope="col">{escape(label)}</th>' for _, label in columns)
+        + f"</tr></thead><tbody>{table_rows}</tbody></table></div>"
     )
     ads_url, adas_url = collector.NHTSA_SGO_URLS
+    csv_url = "/data/accidentes.csv" + (f"?nivel={selected.lower()}" if selected else "")
     updated = (
         f' · {escape(text["home_updated"])} <time datetime="{escape(verified_at)}">'
         f"{escape(_iso_date(verified_at))}</time>"
@@ -1456,12 +1498,15 @@ def render_accidents(records: Any, lang: str = "es") -> str:
         f'<a href="{escape(ads_url)}">CSV ADS</a> · <a href="{escape(adas_url)}">CSV ADAS</a>'
         f"{updated}</p>"
     )
+    download = f'<p><a class="btn" href="{escape(csv_url)}">{escape(text["accidents_csv"])}</a></p>'
     body = (
         f'<p class="lead">{escape(text["accidents_lead"])}</p>\n'
         f"<p>{totals_line}</p>\n"
-        f"{_accidents_svg(rows, lang, text)}\n"
+        f'<h2>{escape(text["accidents_section"])}</h2>\n'
+        f"{_accidents_svg(rows, lang, text, selected)}\n"
         f"{key}\n"
         f"{table}\n"
+        f"{download}\n"
         f"{source}"
     )
     return render_page(
@@ -1471,6 +1516,19 @@ def render_accidents(records: Any, lang: str = "es") -> str:
         paths=page_paths("accidents"),
         extra_style=HOME_STYLE + ACCIDENTS_STYLE,
     )
+
+
+def render_accidents_csv(records: Any, nivel: str = "") -> str:
+    """Monthly incidents per automation level, same figures the accidents page shows."""
+    selected = _accident_level(nivel)
+    rows, _, _ = _accident_counts(records, selected)
+    lines = ["mes,nivel,incidentes"]
+    for row in rows:
+        for key, label in (("adas", "ADAS"), ("ads", "ADS")):
+            if selected and selected != label:
+                continue
+            lines.append(f'{row["month"]},{label},{row[key]}')
+    return "\n".join(lines) + "\n"
 
 
 def _jurisdiction_name(code: str, text: dict[str, Any], lang: str) -> str:
@@ -1921,16 +1979,35 @@ def build_router(conn_dependency: Callable[..., Any]) -> APIRouter:
     accidents_paths = page_paths("accidents")
 
     @router.get(accidents_paths["es"], response_class=HTMLResponse)
-    def accidentes(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
+    def accidentes(
+        nivel: str = "", conn: sqlite3.Connection = Depends(conn_dependency)
+    ) -> HTMLResponse:
         from app import storage
 
-        return HTMLResponse(render_accidents(storage.iter_incidents(conn), lang="es"))
+        return HTMLResponse(
+            render_accidents(storage.iter_incidents(conn), lang="es", nivel=nivel)
+        )
 
     @router.get(accidents_paths["en"], response_class=HTMLResponse)
-    def accidents_en(conn: sqlite3.Connection = Depends(conn_dependency)) -> HTMLResponse:
+    def accidents_en(
+        nivel: str = "", conn: sqlite3.Connection = Depends(conn_dependency)
+    ) -> HTMLResponse:
         from app import storage
 
-        return HTMLResponse(render_accidents(storage.iter_incidents(conn), lang="en"))
+        return HTMLResponse(
+            render_accidents(storage.iter_incidents(conn), lang="en", nivel=nivel)
+        )
+
+    @router.get("/data/accidentes.csv")
+    def accidentes_csv(
+        nivel: str = "", conn: sqlite3.Connection = Depends(conn_dependency)
+    ) -> Response:
+        from app import storage
+
+        return Response(
+            render_accidents_csv(storage.iter_incidents(conn), nivel),
+            media_type="text/csv; charset=utf-8",
+        )
 
     liability_paths = page_paths("liability")
 
