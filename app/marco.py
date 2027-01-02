@@ -2,10 +2,34 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 from html import escape
+from pathlib import Path
 
-STYLESHEET = "/static/estilo.css"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 DOWNLOAD_PATH = "/datos/descarga.csv"
+_FONT_URL = re.compile(r"url\(fonts/([\w-]+\.woff2)\)")
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:12]
+
+
+def stylesheet_text() -> str:
+    """estilo.css with every font URL carrying the hash of that font file."""
+    css = (STATIC_DIR / "estilo.css").read_text(encoding="utf-8")
+
+    def versioned(match: re.Match[str]) -> str:
+        name = match.group(1)
+        font = _digest((STATIC_DIR / "fonts" / name).read_bytes())
+        return f"url(fonts/{name}?v={font})"
+
+    return _FONT_URL.sub(versioned, css)
+
+
+# Fingerprint of the served CSS (fonts included), so a changed asset is never cached stale.
+STYLESHEET = f"/static/estilo.css?v={_digest(stylesheet_text().encode('utf-8'))}"
 
 # Mismas direcciones que app/web.py PAGES; nunca cambian.
 PAGES: dict[str, dict[str, str]] = {

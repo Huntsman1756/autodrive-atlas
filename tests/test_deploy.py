@@ -16,6 +16,13 @@ def test_dockerfile_runs_the_real_app_as_non_root():
     assert '"app.main:app"' in text
 
 
+def test_dockerfile_copies_the_static_assets_with_their_fonts():
+    text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY app/static app/static" in text
+    assert (ROOT / "app" / "static" / "estilo.css").is_file()
+    assert list((ROOT / "app" / "static" / "fonts").glob("*.woff2"))
+
+
 def test_compose_follows_the_deploy_recipe():
     for piece in (
         "context: ..",

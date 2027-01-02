@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app import collector, main, status, storage
+from app import collector, main, marco, status, storage
 from app.catalog import DEFAULT_CATALOG_PATH, Catalog
 
 TODAY = date(2026, 1, 15)
@@ -119,7 +119,7 @@ class BuildStatusTest(unittest.TestCase):
         self.assertIn('<header class="cab">', html)
         self.assertIn('<nav class="menu"', html)
         self.assertIn('<footer class="pie">', html)
-        self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html)
+        self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html)
         self.assertNotIn("<style", html)
         self.assertIn("<h1>Estado de las fuentes</h1>", html)
         # Los estados y las fechas se escriben en español, sin ISO a la vista.
@@ -178,7 +178,7 @@ class EstadoEndpointTest(unittest.TestCase):
         self.assertNotIn("<script", body)
         self.assertIn("estado", body)
         self.assertIn("nhtsa", body)
-        self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', response.text)
+        self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', response.text)
         self.assertIn('<nav class="menu"', response.text)
         self.assertIn('<footer class="pie">', response.text)
 
@@ -194,7 +194,7 @@ class EstadoEndpointTest(unittest.TestCase):
             self.assertIn('<header class="cab">', html, path)
             self.assertIn('<nav class="menu"', html, path)
             self.assertIn('<footer class="pie">', html, path)
-            self.assertIn('<link rel="stylesheet" href="/static/estilo.css">', html, path)
+            self.assertIn(f'<link rel="stylesheet" href="{marco.STYLESHEET}">', html, path)
             self.assertNotIn("<style", html, path)
             self.assertIn(f'<a href="{current}" aria-current="page">', html, path)
             self.assertIn(state, html, path)

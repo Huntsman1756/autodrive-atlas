@@ -5,6 +5,7 @@ WORKDIR /srv/autodrive
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app app
+COPY app/static app/static
 COPY data data
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 AUTODRIVE_DB=/datos/autodrive.db
 USER 10001:10001
